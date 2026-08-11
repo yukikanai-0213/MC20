@@ -36,6 +36,7 @@
 ## データ品質
 
 - 主試行は `15/15` 区間を採用した。センサレンジ端（0.34 V以下または2.96 V以上）への到達はなかった。
+- 双方向評価では吸気ピーク122個、呼気ピーク116個を検出し、評価可能な107/107区間で吸気と呼気が対応した。吸気・呼気を含むデバイス評価の詳細は [センサデバイス性能レポート](../sensor_device/sensor_device_report.md) に示す。
 - 14区間は先頭40秒を使用した。sub05 Normalのみ実測38.428秒を使用し、補完しなかった。全区間38秒に揃えた感度分析も保存した。
 - sub01・sub03は、保存CSVのLowゲイン列だけが誤ってK=150へ書き換えられていた。解析用補正版でK=200へ戻した。生電圧を含む他4列は変更していない。
 - sub02は確認済み補正版を使用し、NormalをK=500として扱った。生電圧は変更していない。
@@ -58,20 +59,20 @@
 
 High−Lowの参加者内差の中央値は、吸気ピーク `-0.0238 V`、1呼吸当たりPTP `-0.0349 V·s` だった。Wilcoxon exact pはそれぞれ `0.4375`（rank-biserial `-0.467`）、`0.3125`（rank-biserial `-0.600`）で、有意ではない。PTPの群別中央値はHighの方がLowより大きいが、対応差では4/5名がHigh < Lowであり、sub04の逆方向変化と個人差の影響を受けている。
 
-個人差が大きいため、群中央値だけではなく個人線図を併記する。Wilcoxonのexact pとHolm補正値は `statistical_tests.csv` に保存したが、n=5では全員同方向でも両側pの最小値は0.0625であり、有意差の有無を主結論にしない。
+個人差が大きいため、群中央値だけではなく個人線図を併記する。Wilcoxonのexact pとHolm補正値は `../statistics/statistical_tests.csv` に保存したが、n=5では全員同方向でも両側pの最小値は0.0625であり、有意差の有無を主結論にしない。
 
 ## 安静時解析
 
-鼻をつまんだ安静呼吸60秒として別に処理した。sub04を除く4名について、安静時基準の比率を `objective_metrics.csv` に保存した。これはMC20発表の主要アウトカムには使用しない。
+鼻をつまんだ安静呼吸60秒として別に処理した。sub04を除く4名について、安静時基準の比率を `objective_metrics.csv` に保存した。安静時固有の結果は `../rest/` に分けた。これはMC20発表の主要アウトカムには使用しない。
 
 ## 感度分析
 
-0.5 Hzローパス、および全条件を共通38秒に揃えた再解析でも、吸気ピークと1呼吸当たりPTPはともにLow > Normalが3/5名、High < Lowが4/5名で、Friedman Q=1.600、exact p=0.5216、W=0.160だった。主要な方向性はフィルタ設定やsub05 Normalの短さでは変わらなかった。詳細は `sensitivity_metrics.csv` と `sensitivity_statistics.csv` に保存した。
+0.5 Hzローパス、および全条件を共通38秒に揃えた再解析でも、吸気ピークと1呼吸当たりPTPはともにLow > Normalが3/5名、High < Lowが4/5名で、Friedman Q=1.600、exact p=0.5216、W=0.160だった。主要な方向性はフィルタ設定やsub05 Normalの短さでは変わらなかった。詳細は `../statistics/sensitivity_metrics.csv` と `../statistics/sensitivity_statistics.csv` に保存した。
 
 ## 解析前提として残る注意点
 
 - 吸気極性は、陰圧の物理方向、卒論系の反転規則、および実測波形の周期性から確定した。配管の＋/−ポート対応を実験記録で再確認できれば、最終発表前の根拠がさらに明確になる。
-- 圧力への校正式が未確認のため、振幅はV、PTPはV·sで示す。kPaへ換算しない。
+- 設計書から公称感度0.528 V/kPaを確認した。主解析は実測値のV・V·sで示し、kPa・kPa·sへ換算する場合は、独立した実機校正値ではなく「公称感度と推定ゼロ点による概算値」と明記する。
 - Normal→Low→Highの固定順序なので、条件効果と時間・慣れの効果を統計的に分離できない。
 - n=5の小標本なので、統計検定は探索的である。
 
@@ -80,14 +81,12 @@ High−Lowの参加者内差の中央値は、吸気ピーク `-0.0238 V`、1呼
 - `phase_metadata.csv`: フェーズ抽出と実ゲイン
 - `objective_metrics.csv`: 主解析値、Normal正規化、安静時正規化
 - `breath_metrics.csv`: 1呼吸ごとのピーク・周期・PTP
-- `group_summary.csv`: 条件別記述統計
-- `statistical_tests.csv`: Friedman・Wilcoxon検定と効果量
-- `sensitivity_metrics.csv`: 0.5 Hzおよび共通38秒解析
-- `sensitivity_statistics.csv`: 感度分析のFriedman検定と方向一致数
-- `rest_metadata.csv`, `rest_metrics.csv`: 安静時解析
-- `qc_summary.csv`: 採否と品質指標
-- `figures/`: QC波形図と個人軌跡
+- `figures/`: 主波形の個人軌跡
+- `../statistics/`: 記述統計、検定、感度分析、変化量
+- `../rest/`: 安静時解析
+- `../sensor_device/`: センサ性能解析
+- `../qc/`: 採否・品質指標と参加者別QC波形
 
 ---
 
-解析スクリプト: `../analyze_mc20_waveforms.py`
+解析スクリプト: `../../analyze_mc20_waveforms.py`

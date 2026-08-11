@@ -11,10 +11,45 @@ import statistics
 from collections import Counter
 from pathlib import Path
 
+from figure_style import (
+    ANNOTATION_SIZE,
+    AXIS_TITLE_SIZE,
+    BORDER,
+    CONDITION_COLORS,
+    EXCLUDED_COLOR,
+    EXPIRATION_COLOR,
+    FONT_FAMILY,
+    INK,
+    INSPIRATION_COLOR,
+    LEGEND_SIZE,
+    LIGHT,
+    MUTED,
+    PANEL_TITLE_SIZE,
+    RAW,
+    SUBJECT_MARKERS,
+    TICK_SIZE,
+    TITLE_SIZE,
+    VALID_COLOR,
+    ZERO,
+    format_tick,
+    linear_ticks,
+    marker_svg,
+    render_individual_trajectories,
+    svg_start,
+)
+
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "results"
-FIG = OUT / "figures"
+WAVEFORM_OUT = OUT / "waveform"
+STATISTICS_OUT = OUT / "statistics"
+SENSOR_OUT = OUT / "sensor_device"
+REST_OUT = OUT / "rest"
+QC_OUT = OUT / "qc"
+WAVEFORM_FIG = WAVEFORM_OUT / "figures"
+SENSOR_FIG = SENSOR_OUT / "figures"
+REST_FIG = REST_OUT / "figures"
+QC_FIG = QC_OUT / "figures"
 SUBJECTS = [f"sub{i:02d}" for i in range(1, 6)]
 CONDITIONS = ["Normal", "Low", "High"]
 PRIMARY_CUTOFF_HZ = 1.0
@@ -26,6 +61,10 @@ BASELINE_BIN_V = 0.0005
 MIN_PEAK_DISTANCE_S = 1.5
 PROMINENCE_WINDOW_S = 2.5
 EDGE_EXCLUSION_S = 1.0
+SENSOR_OUTPUT_MIN_V = 0.33
+SENSOR_OUTPUT_MAX_V = 2.97
+SENSOR_SENSITIVITY_V_PER_KPA = 0.528
+DRIFT_WINDOW_S = 10.0
 
 
 def med(values):
@@ -53,6 +92,16 @@ def qtile(values, q):
 def robust_sigma(values):
     center = med(values)
     return 1.4826 * med([abs(x - center) for x in values])
+
+
+def coefficient_of_variation(values):
+    vals = [x for x in values if x is not None and math.isfinite(x)]
+    if len(vals) < 2:
+        return math.nan
+    center = mean(vals)
+    if center == 0:
+        return math.nan
+    return statistics.stdev(vals) / abs(center)
 
 
 def fmt(value, digits=4):
@@ -186,6 +235,10 @@ def integrate_positive(t, y, start_idx=0, end_idx=None):
     return area
 
 
+def integrate_negative_magnitude(t, y, start_idx=0, end_idx=None):
+    return integrate_positive(t, [-x for x in y], start_idx, end_idx)
+
+
 def nearest_index(t, target):
     lo, hi = 0, len(t)
     while lo < hi:
@@ -214,8 +267,14 @@ def analyze_segment(rows, start_s, requested_s, baseline_v, cutoff_hz):
     residual = [a - b for a, b in zip(raw_signed, filtered)]
     noise_sigma = robust_sigma(residual)
     peaks, prominences, prom_thr, height_thr = detect_peaks(t, filtered, fs_hz, noise_sigma)
+    troughs, trough_prominences, trough_prom_thr, trough_height_thr = detect_peaks(
+        t, [-x for x in filtered], fs_hz, noise_sigma
+    )
+    trough_prominence_by_index = dict(zip(troughs, trough_prominences))
     periods = [t[b] - t[a] for a, b in zip(peaks, peaks[1:])]
     breath_ptp = []
+    expiratory_areas = []
+    paired_expiratory_depths = []
     breath_rows = []
     for sequence, peak_pos in enumerate(range(1, len(peaks) - 1), start=1):
         prev_peak, peak_idx, next_peak = peaks[peak_pos - 1], peaks[peak_pos], peaks[peak_pos + 1]
@@ -224,7 +283,14 @@ def analyze_segment(rows, start_s, requested_s, baseline_v, cutoff_hz):
         left_idx = nearest_index(t, left_t)
         right_idx = nearest_index(t, right_t)
         area = integrate_positive(t, filtered, left_idx, right_idx)
+        expiratory_area = integrate_negative_magnitude(t, filtered, left_idx, right_idx)
+        interval_troughs = [idx for idx in troughs if peak_idx < idx < next_peak]
+        trough_idx = min(interval_troughs, key=lambda idx: filtered[idx]) if interval_troughs else None
+        expiratory_depth = -filtered[trough_idx] if trough_idx is not None else math.nan
         breath_ptp.append(area)
+        expiratory_areas.append(expiratory_area)
+        if math.isfinite(expiratory_depth):
+            paired_expiratory_depths.append(expiratory_depth)
         breath_rows.append({
             "breath_index": sequence,
             "peak_time_rel_s": t[peak_idx],
@@ -235,13 +301,37 @@ def analyze_segment(rows, start_s, requested_s, baseline_v, cutoff_hz):
             "cycle_end_rel_s": t[right_idx],
             "period_s": t[next_peak] - t[peak_idx],
             "ptp_per_breath_vs": area,
+            "expiratory_trough_time_rel_s": t[trough_idx] if trough_idx is not None else math.nan,
+            "expiratory_trough_time_abs_s": t_abs[trough_idx] if trough_idx is not None else math.nan,
+            "expiratory_depth_v": expiratory_depth,
+            "expiratory_prominence_v": trough_prominence_by_index.get(trough_idx, math.nan),
+            "expiratory_area_vs": expiratory_area,
+            "paired_bidirectional": trough_idx is not None,
         })
     total_ptp = integrate_positive(t, filtered)
     duration = t[-1] - t[0]
-    saturation_count = sum(r[3] <= 0.34 or r[3] >= 2.96 for r in segment)
+    saturation_low_count = sum(r[3] <= 0.34 for r in segment)
+    saturation_high_count = sum(r[3] >= 2.96 for r in segment)
+    saturation_count = saturation_low_count + saturation_high_count
     dts = [b - a for a, b in zip(t, t[1:]) if b > a]
     median_dt = med(dts)
     peak_values = [filtered[i] for i in peaks]
+    trough_depths = [-filtered[i] for i in troughs]
+    paired_cycles = sum(
+        any(a < trough < b for trough in troughs)
+        for a, b in zip(peaks, peaks[1:])
+    )
+    pairable_cycles = max(0, len(peaks) - 1)
+    raw_voltage = [r[3] for r in segment]
+    start_values = [v for tt, v in zip(t, raw_voltage) if tt <= DRIFT_WINDOW_S]
+    end_values = [v for tt, v in zip(t, raw_voltage) if tt >= duration - DRIFT_WINDOW_S]
+    center_start_v = med(start_values)
+    center_end_v = med(end_values)
+    estimated_center_drift_v = center_end_v - center_start_v
+    raw_min_v = min(raw_voltage)
+    raw_max_v = max(raw_voltage)
+    inspiration_snr = med(peak_values) / noise_sigma if noise_sigma > 0 else math.nan
+    expiration_snr = med(trough_depths) / noise_sigma if noise_sigma > 0 else math.nan
     return {
         "start_s": t_abs[0],
         "end_s": t_abs[-1],
@@ -254,26 +344,58 @@ def analyze_segment(rows, start_s, requested_s, baseline_v, cutoff_hz):
         "noise_sigma_v": noise_sigma,
         "prominence_threshold_v": prom_thr,
         "height_threshold_v": height_thr,
+        "expiratory_prominence_threshold_v": trough_prom_thr,
+        "expiratory_height_threshold_v": trough_height_thr,
         "n_peaks": len(peaks),
+        "n_expiratory_troughs": len(troughs),
+        "n_pairable_cycles": pairable_cycles,
+        "n_paired_cycles": paired_cycles,
+        "bidirectional_pairing_rate": paired_cycles / pairable_cycles if pairable_cycles else math.nan,
         "n_periods": len(periods),
         "n_complete_breaths": len(breath_ptp),
         "median_peak_v": med(peak_values),
         "mean_peak_v": mean(peak_values),
+        "median_expiratory_depth_v": med(trough_depths),
+        "mean_expiratory_depth_v": mean(trough_depths),
+        "median_paired_expiratory_depth_v": med(paired_expiratory_depths),
+        "median_expiratory_area_vs": med(expiratory_areas),
         "median_period_s": med(periods),
         "mean_period_s": mean(periods),
         "total_ptp_vs": total_ptp,
         "ptp_per_s_v": total_ptp / duration if duration > 0 else math.nan,
         "median_ptp_per_breath_vs": med(breath_ptp),
         "mean_ptp_per_breath_vs": mean(breath_ptp),
-        "raw_min_v": min(r[3] for r in segment),
-        "raw_max_v": max(r[3] for r in segment),
+        "median_inspiratory_peak_kpa_nominal": med(peak_values) / SENSOR_SENSITIVITY_V_PER_KPA,
+        "median_expiratory_depth_kpa_nominal": med(trough_depths) / SENSOR_SENSITIVITY_V_PER_KPA,
+        "median_inspiratory_ptp_kpas_nominal": med(breath_ptp) / SENSOR_SENSITIVITY_V_PER_KPA,
+        "median_expiratory_area_kpas_nominal": med(expiratory_areas) / SENSOR_SENSITIVITY_V_PER_KPA,
+        "inspiration_peak_snr": inspiration_snr,
+        "expiration_trough_snr": expiration_snr,
+        "inspiration_peak_cv": coefficient_of_variation(peak_values),
+        "expiration_trough_cv": coefficient_of_variation(trough_depths),
+        "respiratory_period_cv": coefficient_of_variation(periods),
+        "center_start_v": center_start_v,
+        "center_end_v": center_end_v,
+        "estimated_center_drift_v": estimated_center_drift_v,
+        "estimated_center_drift_abs_mv": abs(estimated_center_drift_v) * 1000.0,
+        "raw_min_v": raw_min_v,
+        "raw_max_v": raw_max_v,
+        "raw_span_v": raw_max_v - raw_min_v,
+        "lower_headroom_v": raw_min_v - SENSOR_OUTPUT_MIN_V,
+        "upper_headroom_v": SENSOR_OUTPUT_MAX_V - raw_max_v,
+        "minimum_headroom_v": min(raw_min_v - SENSOR_OUTPUT_MIN_V, SENSOR_OUTPUT_MAX_V - raw_max_v),
+        "used_sensor_output_span_pct": 100.0 * (raw_max_v - raw_min_v) / (SENSOR_OUTPUT_MAX_V - SENSOR_OUTPUT_MIN_V),
+        "saturation_low_count": saturation_low_count,
+        "saturation_high_count": saturation_high_count,
         "saturation_count": saturation_count,
+        "bidirectional_detected": len(peaks) >= 5 and len(troughs) >= 5 and paired_cycles >= 5 and saturation_count == 0,
         "max_gap_s": max(dts),
         "gap_count_gt_3x": sum(x > 3 * median_dt for x in dts),
         "t_rel": t,
         "raw_signed": raw_signed,
         "filtered": filtered,
         "peak_indices": peaks,
+        "trough_indices": troughs,
         "breath_rows": breath_rows,
     }
 
@@ -418,101 +540,217 @@ def write_csv(path, rows, fields):
 
 
 def svg_line_plot(path, subject, phase_results):
-    width, height = 1200, 760
-    left, right, top = 75, 30, 55
-    panel_h, gap = 200, 35
+    width, height = 1200, 800
+    left, right, top = 105, 30, 66
+    panel_h, gap = 205, 38
     usable_w = width - left - right
     max_abs = max(max(abs(x) for x in r["filtered"]) for r in phase_results)
     max_abs = max(max_abs, 0.01) * 1.08
-    colors = {"Normal": "#4C78A8", "Low": "#E45756", "High": "#59A14F"}
-    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
-             '<rect width="100%" height="100%" fill="white"/>',
-             f'<text x="{left}" y="30" font-size="22" font-family="sans-serif">{subject}: main waveform QC (inspiration positive)</text>']
+    title = f"{subject}：主試行波形の品質確認"
+    parts = svg_start(width, height, title, "Normal、Low、Highの40秒呼吸波形。灰色が未平滑化波形、色線が平滑化波形、三角が検出吸気ピーク。")
+    parts.append(f'<text x="{left}" y="31" font-size="{TITLE_SIZE}" font-weight="bold" fill="{INK}">{html.escape(title)}</text>')
+    parts.append(f'<line x1="850" y1="26" x2="875" y2="26" stroke="{RAW}" stroke-width="1.5"/><text x="882" y="31" font-size="{LEGEND_SIZE}" fill="{INK}">未平滑化</text>')
+    parts.append(marker_svg("triangle", 1015, 26, INSPIRATION_COLOR, size=4.5))
+    parts.append(f'<text x="1027" y="31" font-size="{LEGEND_SIZE}" fill="{INK}">吸気ピーク</text>')
     for panel, result in enumerate(phase_results):
         y_top = top + panel * (panel_h + gap)
         y_mid = y_top + panel_h / 2
         x_max = max(TARGET_WINDOW_S, result["duration_s"])
         def xp(x): return left + usable_w * x / x_max
         def yp(y): return y_mid - (panel_h * 0.43) * y / max_abs
-        parts.append(f'<rect x="{left}" y="{y_top}" width="{usable_w}" height="{panel_h}" fill="#FAFAFA" stroke="#D0D0D0"/>')
-        parts.append(f'<line x1="{left}" y1="{y_mid}" x2="{left+usable_w}" y2="{y_mid}" stroke="#888" stroke-dasharray="4,4"/>')
+        parts.append(f'<line x1="{left}" y1="{y_top}" x2="{left}" y2="{y_top+panel_h}" stroke="{INK}"/>')
+        parts.append(f'<line x1="{left}" y1="{y_top+panel_h}" x2="{left+usable_w}" y2="{y_top+panel_h}" stroke="{INK}"/>')
+        parts.append(f'<line x1="{left}" y1="{y_mid}" x2="{left+usable_w}" y2="{y_mid}" stroke="{ZERO}" stroke-dasharray="6,5"/>')
         for sec in range(0, 41, 10):
             x = xp(sec)
-            parts.append(f'<line x1="{x:.1f}" y1="{y_top}" x2="{x:.1f}" y2="{y_top+panel_h}" stroke="#E5E5E5"/>')
-            parts.append(f'<text x="{x:.1f}" y="{y_top+panel_h+17}" text-anchor="middle" font-size="12" font-family="sans-serif">{sec}</text>')
+            parts.append(f'<line x1="{x:.1f}" y1="{y_top+panel_h}" x2="{x:.1f}" y2="{y_top+panel_h+5}" stroke="{INK}"/>')
+            parts.append(f'<text x="{x:.1f}" y="{y_top+panel_h+21}" text-anchor="middle" font-size="{TICK_SIZE}" fill="{INK}">{sec}</text>')
+        for value in (-max_abs, 0.0, max_abs):
+            y = yp(value)
+            parts.append(f'<line x1="{left-5}" y1="{y:.1f}" x2="{left}" y2="{y:.1f}" stroke="{INK}"/>')
+            parts.append(f'<text x="{left-9}" y="{y+4:.1f}" text-anchor="end" font-size="{TICK_SIZE}" fill="{INK}">{format_tick(value)}</text>')
         step = max(1, len(result["t_rel"]) // 1800)
         raw_points = " ".join(f"{xp(result['t_rel'][i]):.1f},{yp(result['raw_signed'][i]):.1f}" for i in range(0, len(result["t_rel"]), step))
         filt_points = " ".join(f"{xp(result['t_rel'][i]):.1f},{yp(result['filtered'][i]):.1f}" for i in range(0, len(result["t_rel"]), step))
-        parts.append(f'<polyline points="{raw_points}" fill="none" stroke="#C8C8C8" stroke-width="1"/>')
-        parts.append(f'<polyline points="{filt_points}" fill="none" stroke="{colors[result["condition"]]}" stroke-width="2"/>')
+        parts.append(f'<polyline points="{raw_points}" fill="none" stroke="{RAW}" stroke-width="1"/>')
+        parts.append(f'<polyline points="{filt_points}" fill="none" stroke="{CONDITION_COLORS[result["condition"]]}" stroke-width="2.2"/>')
         for idx in result["peak_indices"]:
-            parts.append(f'<circle cx="{xp(result["t_rel"][idx]):.1f}" cy="{yp(result["filtered"][idx]):.1f}" r="4" fill="#B22222"/>')
-        label = f"{result['condition']}  K={result['gain_median']:.0f}  peaks={result['n_peaks']}  median period={result['median_period_s']:.2f}s"
-        parts.append(f'<text x="{left+8}" y="{y_top+20}" font-size="15" font-family="sans-serif">{html.escape(label)}</text>')
-    parts.append(f'<text x="{width/2}" y="{height-8}" text-anchor="middle" font-size="14" font-family="sans-serif">time from phase onset (s)</text>')
+            parts.append(marker_svg("triangle", xp(result["t_rel"][idx]), yp(result["filtered"][idx]), INSPIRATION_COLOR, size=4.2))
+        label = f"{result['condition']}（K = {result['gain_median']:.0f}）｜吸気ピーク {result['n_peaks']}回｜呼吸周期中央値 {result['median_period_s']:.2f} s"
+        parts.append(f'<text x="{left+9}" y="{y_top+20}" font-size="{ANNOTATION_SIZE}" fill="{INK}">{html.escape(label)}</text>')
+    parts.append(f'<text transform="translate(26 {height/2}) rotate(-90)" text-anchor="middle" font-size="{AXIS_TITLE_SIZE}" fill="{INK}">補正センサ出力（V、吸気＋）</text>')
+    parts.append(f'<text x="{left+usable_w/2}" y="{height-8}" text-anchor="middle" font-size="{AXIS_TITLE_SIZE}" fill="{INK}">条件開始からの時間（s）</text>')
+    parts.append('</svg>')
+    path.write_text("\n".join(parts), encoding="utf-8")
+
+
+def svg_sensor_bidirectional_plot(path, result):
+    width, height = 1200, 545
+    left, right, top, bottom = 105, 35, 92, 70
+    plot_w, plot_h = width - left - right, height - top - bottom
+    t = result["t_rel"]
+    raw_signal = result["raw_signed"]
+    filtered_signal = result["filtered"]
+    max_abs = max(max(abs(x) for x in filtered_signal), 0.03) * 1.12
+    x_max = max(TARGET_WINDOW_S, result["duration_s"])
+
+    def xp(x):
+        return left + plot_w * x / x_max
+
+    def yp(y):
+        return top + plot_h / 2 - (plot_h * 0.45) * y / max_abs
+
+    title = f"呼吸圧波形の双方向検出（{result['subject_id']}, {result['condition']}）"
+    parts = svg_start(width, height, title, "灰色が未平滑化波形、黒線が平滑化波形。上向き三角が吸気ピーク、下向きマーカーが呼気ピーク。")
+    parts.append(f'<text x="{left}" y="31" font-size="{TITLE_SIZE}" font-weight="bold" fill="{INK}">{html.escape(title)}</text>')
+    parts.append(f'<line x1="{left}" y1="57" x2="{left+25}" y2="57" stroke="{RAW}" stroke-width="1.5"/><text x="{left+32}" y="62" font-size="{LEGEND_SIZE}" fill="{INK}">未平滑化</text>')
+    parts.append(f'<line x1="{left+132}" y1="57" x2="{left+157}" y2="57" stroke="{INK}" stroke-width="2.2"/><text x="{left+164}" y="62" font-size="{LEGEND_SIZE}" fill="{INK}">平滑化</text>')
+    parts.append(marker_svg("triangle", left+275, 57, INSPIRATION_COLOR, size=4.6))
+    parts.append(f'<text x="{left+287}" y="62" font-size="{LEGEND_SIZE}" fill="{INK}">吸気ピーク</text>')
+    parts.append(marker_svg("diamond", left+400, 57, EXPIRATION_COLOR, size=4.6))
+    parts.append(f'<text x="{left+412}" y="62" font-size="{LEGEND_SIZE}" fill="{INK}">呼気ピーク</text>')
+    parts.append(f'<line x1="{left}" y1="{top}" x2="{left}" y2="{top+plot_h}" stroke="{INK}" stroke-width="1.2"/>')
+    parts.append(f'<line x1="{left}" y1="{top+plot_h}" x2="{left+plot_w}" y2="{top+plot_h}" stroke="{INK}" stroke-width="1.2"/>')
+    for sec in range(0, 41, 5):
+        x = xp(sec)
+        parts.append(f'<line x1="{x:.1f}" y1="{top+plot_h}" x2="{x:.1f}" y2="{top+plot_h+5}" stroke="{INK}"/>')
+        parts.append(f'<text x="{x:.1f}" y="{top+plot_h+22}" text-anchor="middle" font-size="{TICK_SIZE}" fill="{INK}">{sec}</text>')
+    for fraction in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+        value = fraction * max_abs
+        y = yp(value)
+        if fraction == 0:
+            parts.append(f'<line x1="{left}" y1="{y:.1f}" x2="{left+plot_w}" y2="{y:.1f}" stroke="{ZERO}" stroke-dasharray="6,5"/>')
+        parts.append(f'<line x1="{left-5}" y1="{y:.1f}" x2="{left}" y2="{y:.1f}" stroke="{INK}"/>')
+        parts.append(f'<text x="{left-9}" y="{y+4:.1f}" text-anchor="end" font-size="{TICK_SIZE}" fill="{INK}">{format_tick(value)}</text>')
+    step = max(1, len(t) // 2200)
+    raw_points = " ".join(f"{xp(t[i]):.1f},{yp(raw_signal[i]):.1f}" for i in range(0, len(t), step))
+    filt_points = " ".join(f"{xp(t[i]):.1f},{yp(filtered_signal[i]):.1f}" for i in range(0, len(t), step))
+    parts.append(f'<polyline points="{raw_points}" fill="none" stroke="{RAW}" stroke-width="1"/>')
+    parts.append(f'<polyline points="{filt_points}" fill="none" stroke="{INK}" stroke-width="2.2"/>')
+    for idx in result["peak_indices"]:
+        parts.append(marker_svg("triangle", xp(t[idx]), yp(filtered_signal[idx]), INSPIRATION_COLOR, size=4.6))
+    for idx in result["trough_indices"]:
+        parts.append(marker_svg("diamond", xp(t[idx]), yp(filtered_signal[idx]), EXPIRATION_COLOR, size=4.6))
+    parts.extend([
+        f'<text x="{left+plot_w/2}" y="{height-16}" text-anchor="middle" font-size="{AXIS_TITLE_SIZE}" fill="{INK}">条件開始からの時間（s）</text>',
+        f'<text transform="translate(26 {top+plot_h/2}) rotate(-90)" text-anchor="middle" font-size="{AXIS_TITLE_SIZE}" fill="{INK}">補正センサ出力（V、吸気＋）</text>',
+        f'<text x="{left+15}" y="{top+25}" font-size="{ANNOTATION_SIZE}" fill="{INK}">吸気 {result["n_peaks"]}回｜呼気 {result["n_expiratory_troughs"]}回｜対応率 {100*result["bidirectional_pairing_rate"]:.1f}%</text>',
+        '</svg>',
+    ])
+    path.write_text("\n".join(parts), encoding="utf-8")
+
+
+def svg_sensor_performance_summary(path, sensor_rows):
+    width, height = 1260, 650
+    title = "センサデバイス性能（5名×3条件）"
+    parts = svg_start(width, height, title, "全15フェーズのピーク対ノイズ比、生電圧範囲、前後10秒の中央値差。色は吸気と呼気、形は条件を表す。")
+    parts.append(f'<text x="35" y="31" font-size="{TITLE_SIZE}" font-weight="bold" fill="{INK}">{title}</text>')
+    condition_shapes = {"Normal": "circle", "Low": "square", "High": "triangle"}
+    parts.append(marker_svg("circle", 650, 27, INSPIRATION_COLOR, size=4.5))
+    parts.append(f'<text x="662" y="32" font-size="{LEGEND_SIZE}" fill="{INK}">吸気</text>')
+    parts.append(marker_svg("circle", 718, 27, EXPIRATION_COLOR, size=4.5))
+    parts.append(f'<text x="730" y="32" font-size="{LEGEND_SIZE}" fill="{INK}">呼気</text>')
+    for idx, condition in enumerate(CONDITIONS):
+        x = 805 + idx * 105
+        parts.append(marker_svg(condition_shapes[condition], x, 27, INK, size=4.5))
+        parts.append(f'<text x="{x+12}" y="32" font-size="{LEGEND_SIZE}" fill="{INK}">{condition}</text>')
+
+    panel_y, panel_h, panel_w, gap = 72, 515, 375, 35
+    panel_xs = [35, 445, 855]
+    subject_centers = [1, 4, 7, 10, 13]
+
+    def draw_axes(x0, ymin, ymax, ylabel, title_text, zero_reference=None, custom_ticks=None):
+        plot_left, plot_right = x0 + 62, x0 + panel_w - 15
+        plot_top, plot_bottom = panel_y + 52, panel_y + panel_h - 62
+        parts.append(f'<line x1="{plot_left}" y1="{plot_top}" x2="{plot_left}" y2="{plot_bottom}" stroke="{INK}" stroke-width="1.2"/>')
+        parts.append(f'<line x1="{plot_left}" y1="{plot_bottom}" x2="{plot_right}" y2="{plot_bottom}" stroke="{INK}" stroke-width="1.2"/>')
+        parts.append(f'<text x="{x0}" y="{panel_y+19}" font-size="{PANEL_TITLE_SIZE}" font-weight="bold" fill="{INK}">{chr(ord("a")+panel_xs.index(x0))}</text>')
+        parts.append(f'<text x="{x0+24}" y="{panel_y+19}" font-size="{PANEL_TITLE_SIZE}" fill="{INK}">{title_text}</text>')
+        def yp(value): return plot_bottom - (plot_bottom - plot_top) * (value - ymin) / (ymax - ymin)
+        ticks = custom_ticks if custom_ticks is not None else linear_ticks(ymin, ymax, 5)
+        for value in ticks:
+            y = yp(value)
+            parts.append(f'<line x1="{plot_left-5}" y1="{y:.1f}" x2="{plot_left}" y2="{y:.1f}" stroke="{INK}"/>')
+            tick_label = f"{value:.2f}" if custom_ticks is not None else format_tick(value)
+            parts.append(f'<text x="{plot_left-9}" y="{y+4:.1f}" text-anchor="end" font-size="{TICK_SIZE}" fill="{INK}">{tick_label}</text>')
+        if zero_reference is not None and ymin <= zero_reference <= ymax:
+            y = yp(zero_reference)
+            parts.append(f'<line x1="{plot_left}" y1="{y:.1f}" x2="{plot_right}" y2="{y:.1f}" stroke="{ZERO}" stroke-dasharray="6,5"/>')
+        for subject_index, center_index in enumerate(subject_centers):
+            x = plot_left + center_index * (plot_right - plot_left) / 14
+            parts.append(f'<line x1="{x:.1f}" y1="{plot_bottom}" x2="{x:.1f}" y2="{plot_bottom+5}" stroke="{INK}"/>')
+            parts.append(f'<text x="{x:.1f}" y="{plot_bottom+23}" text-anchor="middle" font-size="{TICK_SIZE}" fill="{INK}">sub{subject_index+1:02d}</text>')
+        parts.append(f'<text transform="translate({x0+17} {(plot_top+plot_bottom)/2:.1f}) rotate(-90)" text-anchor="middle" font-size="{AXIS_TITLE_SIZE}" fill="{INK}">{ylabel}</text>')
+        parts.append(f'<text x="{(plot_left+plot_right)/2:.1f}" y="{panel_y+panel_h-10}" text-anchor="middle" font-size="{AXIS_TITLE_SIZE}" fill="{INK}">参加者</text>')
+        return plot_left, plot_right, plot_top, plot_bottom, yp
+
+    snr_max = max(max(r["inspiration_peak_snr"], r["expiration_trough_snr"]) for r in sensor_rows) * 1.12
+    pl, pr, pt, pb, snr_y = draw_axes(panel_xs[0], 0, snr_max, "ピーク／ノイズ比（無次元）", "ピーク対ノイズ比")
+    for i, row in enumerate(sensor_rows):
+        x = pl + i * (pr - pl) / 14
+        yi, ye = snr_y(row["inspiration_peak_snr"]), snr_y(row["expiration_trough_snr"])
+        shape = condition_shapes[row["condition"]]
+        parts.append(f'<line x1="{x:.1f}" y1="{yi:.1f}" x2="{x:.1f}" y2="{ye:.1f}" stroke="{LIGHT}"/>')
+        parts.append(marker_svg(shape, x-3, yi, INSPIRATION_COLOR, size=4.0))
+        parts.append(marker_svg(shape, x+3, ye, EXPIRATION_COLOR, size=4.0))
+
+    voltage_min, voltage_max = 0.25, 3.05
+    pl, pr, pt, pb, voltage_y = draw_axes(panel_xs[1], voltage_min, voltage_max, "センサ生電圧（V）", "観測電圧範囲", custom_ticks=[SENSOR_OUTPUT_MIN_V, 1.65, SENSOR_OUTPUT_MAX_V])
+    for bound in (SENSOR_OUTPUT_MIN_V, SENSOR_OUTPUT_MAX_V):
+        y = voltage_y(bound)
+        parts.append(f'<line x1="{pl}" y1="{y:.1f}" x2="{pr}" y2="{y:.1f}" stroke="{ZERO}" stroke-dasharray="6,5"/>')
+    for i, row in enumerate(sensor_rows):
+        x = pl + i * (pr - pl) / 14
+        y1, y2 = voltage_y(row["raw_min_v"]), voltage_y(row["raw_max_v"])
+        parts.append(f'<line x1="{x:.1f}" y1="{y1:.1f}" x2="{x:.1f}" y2="{y2:.1f}" stroke="{VALID_COLOR}" stroke-width="3"/>')
+        parts.append(marker_svg(condition_shapes[row["condition"]], x, (y1+y2)/2, VALID_COLOR, size=3.7))
+
+    drift_max = max(max(abs(r["estimated_center_drift_v"] * 1000) for r in sensor_rows) * 1.15, 5.0)
+    pl, pr, pt, pb, drift_y = draw_axes(panel_xs[2], -drift_max, drift_max, "中央値差（mV）", "前後10秒の波形中心差", zero_reference=0)
+    for i, row in enumerate(sensor_rows):
+        x = pl + i * (pr - pl) / 14
+        parts.append(marker_svg(condition_shapes[row["condition"]], x, drift_y(row["estimated_center_drift_v"] * 1000), INK, size=4.3))
+
+    parts.append(f'<text x="35" y="625" font-size="{ANNOTATION_SIZE}" fill="{MUTED}">波形中心差は参加者の呼吸変動を含む参考値であり、センサ単体のゼロ点ドリフトではない。</text>')
     parts.append('</svg>')
     path.write_text("\n".join(parts), encoding="utf-8")
 
 
 def svg_group_plot(path, objective_rows, normalized=False):
-    if normalized:
-        metrics = [
-            ("median_peak_v_ratio_normal", "Inspiratory peak / Normal"),
-            ("median_ptp_per_breath_vs_ratio_normal", "PTP per breath / Normal"),
-            ("median_period_s_ratio_normal", "Respiratory period / Normal"),
-        ]
-        figure_title = "MC20 Normal-normalized waveform metrics"
-    else:
-        metrics = [
-            ("median_peak_v", "Median inspiratory peak (V)"),
-            ("median_ptp_per_breath_vs", "Median PTP per breath (V s)"),
-            ("median_period_s", "Median respiratory period (s)"),
-        ]
-        figure_title = "MC20 primary waveform metrics: individual trajectories"
-    width, height = 1200, 410
-    colors = ["#4C78A8", "#F28E2B", "#E15759", "#76B7B2", "#59A14F"]
-    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
-             '<rect width="100%" height="100%" fill="white"/>',
-             f'<text x="35" y="28" font-size="21" font-family="sans-serif">{figure_title}</text>']
-    for idx, subject in enumerate(SUBJECTS):
-        lx = 650 + idx * 102
-        parts.append(f'<line x1="{lx}" y1="23" x2="{lx+18}" y2="23" stroke="{colors[idx]}" stroke-width="3"/>')
-        parts.append(f'<text x="{lx+23}" y="28" font-size="12" font-family="sans-serif">{subject}</text>')
     by_key = {(r["subject_id"], r["condition"]): r for r in objective_rows}
-    for panel, (metric, title) in enumerate(metrics):
-        x0 = 40 + panel * 390
-        y0, pw, ph = 65, 345, 285
-        vals = [by_key[(s, c)][metric] for s in SUBJECTS for c in CONDITIONS]
-        ymin, ymax = min(vals), max(vals)
-        pad = max((ymax - ymin) * 0.12, 0.001)
-        ymin -= pad; ymax += pad
-        def xp(c): return x0 + 65 + CONDITIONS.index(c) * 115
-        def yp(v): return y0 + ph - 25 - (ph - 50) * (v - ymin) / (ymax - ymin)
-        parts.append(f'<rect x="{x0}" y="{y0}" width="{pw}" height="{ph}" fill="#FAFAFA" stroke="#D0D0D0"/>')
-        if normalized and ymin <= 1.0 <= ymax:
-            parts.append(f'<line x1="{x0}" y1="{yp(1.0):.1f}" x2="{x0+pw}" y2="{yp(1.0):.1f}" stroke="#888" stroke-dasharray="4,4"/>')
-        parts.append(f'<text x="{x0+pw/2}" y="{y0+18}" text-anchor="middle" font-size="14" font-family="sans-serif">{html.escape(title)}</text>')
-        for idx, subject in enumerate(SUBJECTS):
-            points = [(xp(c), yp(by_key[(subject, c)][metric])) for c in CONDITIONS]
-            parts.append('<polyline points="' + " ".join(f"{x:.1f},{y:.1f}" for x,y in points) + f'" fill="none" stroke="{colors[idx]}" stroke-width="2"/>')
-            for x,y in points:
-                parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="{colors[idx]}"/>')
-        for c in CONDITIONS:
-            parts.append(f'<text x="{xp(c):.1f}" y="{y0+ph-7}" text-anchor="middle" font-size="12" font-family="sans-serif">{c}</text>')
-        parts.append(f'<text x="{x0+5}" y="{y0+38}" font-size="11" font-family="sans-serif">{ymax-pad:.4g}</text>')
-        parts.append(f'<text x="{x0+5}" y="{y0+ph-28}" font-size="11" font-family="sans-serif">{ymin+pad:.4g}</text>')
-    parts.append('</svg>')
-    path.write_text("\n".join(parts), encoding="utf-8")
+    if normalized:
+        definitions = [
+            ("median_peak_v_ratio_normal", "吸気ピーク", "Normal比（無次元）"),
+            ("median_ptp_per_breath_vs_ratio_normal", "1呼吸当たり吸気PTP", "Normal比（無次元）"),
+            ("median_period_s_ratio_normal", "呼吸周期", "Normal比（無次元）"),
+        ]
+        figure_title = "呼吸波形指標の個人内変化（Normal基準）"
+    else:
+        definitions = [
+            ("median_peak_v", "吸気ピーク", "中央値（V）"),
+            ("median_ptp_per_breath_vs", "1呼吸当たり吸気PTP", "中央値（V·s）"),
+            ("median_period_s", "呼吸周期", "中央値（s）"),
+        ]
+        figure_title = "呼吸波形指標の個人内変化"
+    panels = []
+    for metric, title, ylabel in definitions:
+        panels.append({
+            "title": title,
+            "ylabel": ylabel,
+            "values": [[by_key[(subject, condition)][metric] for condition in CONDITIONS] for subject in SUBJECTS],
+            "reference": 1.0 if normalized else None,
+        })
+    render_individual_trajectories(path, SUBJECTS, CONDITIONS, panels, figure_title, normalized=normalized)
 
 
 def svg_rest_plot(path, rest_plot_data):
-    width, height = 1200, 930
-    left, right, top = 75, 30, 45
-    panel_h, gap = 145, 27
+    width, height = 1200, 965
+    left, right, top = 105, 30, 58
+    panel_h, gap = 150, 32
     usable_w = width - left - right
-    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
-             '<rect width="100%" height="100%" fill="white"/>',
-             '<text x="75" y="27" font-size="21" font-family="sans-serif">Rest waveform QC: selected 60-s windows</text>']
+    title = "安静時波形の品質確認（選択した60 s区間）"
+    parts = svg_start(width, height, title, "鼻をつまんだ安静呼吸の60秒波形。三角が検出吸気ピーク。sub04は正規化から除外。")
+    parts.append(f'<text x="{left}" y="31" font-size="{TITLE_SIZE}" font-weight="bold" fill="{INK}">{title}</text>')
     for panel, item in enumerate(rest_plot_data):
         result = item["result"]
         y_top = top + panel * (panel_h + gap)
@@ -520,27 +758,120 @@ def svg_rest_plot(path, rest_plot_data):
         max_abs = max(max(abs(x) for x in result["filtered"]), 0.003) * 1.08
         def xp(x): return left + usable_w * x / REST_WINDOW_S
         def yp(y): return y_mid - (panel_h * 0.40) * y / max_abs
-        fill = "#F5FBF6" if item["accepted"] else "#FFF8E8"
-        color = "#2E7D32" if item["accepted"] else "#C77700"
-        parts.append(f'<rect x="{left}" y="{y_top}" width="{usable_w}" height="{panel_h}" fill="{fill}" stroke="#D0D0D0"/>')
-        parts.append(f'<line x1="{left}" y1="{y_mid}" x2="{left+usable_w}" y2="{y_mid}" stroke="#888" stroke-dasharray="4,4"/>')
+        color = VALID_COLOR if item["accepted"] else EXCLUDED_COLOR
+        parts.append(f'<line x1="{left}" y1="{y_top}" x2="{left}" y2="{y_top+panel_h}" stroke="{INK}"/>')
+        parts.append(f'<line x1="{left}" y1="{y_top+panel_h}" x2="{left+usable_w}" y2="{y_top+panel_h}" stroke="{INK}"/>')
+        parts.append(f'<line x1="{left}" y1="{y_mid}" x2="{left+usable_w}" y2="{y_mid}" stroke="{ZERO}" stroke-dasharray="6,5"/>')
         for sec in range(0, 61, 10):
             x = xp(sec)
-            parts.append(f'<line x1="{x:.1f}" y1="{y_top}" x2="{x:.1f}" y2="{y_top+panel_h}" stroke="#E5E5E5"/>')
-            parts.append(f'<text x="{x:.1f}" y="{y_top+panel_h+15}" text-anchor="middle" font-size="11" font-family="sans-serif">{sec}</text>')
+            parts.append(f'<line x1="{x:.1f}" y1="{y_top+panel_h}" x2="{x:.1f}" y2="{y_top+panel_h+5}" stroke="{INK}"/>')
+            parts.append(f'<text x="{x:.1f}" y="{y_top+panel_h+21}" text-anchor="middle" font-size="{TICK_SIZE}" fill="{INK}">{sec}</text>')
+        for value in (-max_abs, 0.0, max_abs):
+            y = yp(value)
+            parts.append(f'<line x1="{left-5}" y1="{y:.1f}" x2="{left}" y2="{y:.1f}" stroke="{INK}"/>')
+            parts.append(f'<text x="{left-9}" y="{y+4:.1f}" text-anchor="end" font-size="{TICK_SIZE}" fill="{INK}">{format_tick(value)}</text>')
         step = max(1, len(result["t_rel"]) // 1800)
         points = " ".join(f"{xp(result['t_rel'][i]):.1f},{yp(result['filtered'][i]):.1f}" for i in range(0, len(result["t_rel"]), step))
-        parts.append(f'<polyline points="{points}" fill="none" stroke="{color}" stroke-width="2"/>')
+        parts.append(f'<polyline points="{points}" fill="none" stroke="{color}" stroke-width="2.2"/>')
         for idx in result["peak_indices"]:
-            parts.append(f'<circle cx="{xp(result["t_rel"][idx]):.1f}" cy="{yp(result["filtered"][idx]):.1f}" r="3.5" fill="#B22222"/>')
-        label = f"{item['subject']}  peaks={result['n_peaks']}  period={result['median_period_s']:.2f}s  rest normalization={'accepted' if item['accepted'] else 'excluded'}"
-        parts.append(f'<text x="{left+8}" y="{y_top+18}" font-size="14" font-family="sans-serif">{html.escape(label)}</text>')
-    parts.append(f'<text x="{width/2}" y="{height-7}" text-anchor="middle" font-size="14" font-family="sans-serif">time from selected rest-window onset (s)</text>')
+            parts.append(marker_svg("triangle", xp(result["t_rel"][idx]), yp(result["filtered"][idx]), INSPIRATION_COLOR, size=3.8))
+        status = "採用" if item["accepted"] else "除外"
+        label = f"{item['subject']}｜吸気ピーク {result['n_peaks']}回｜呼吸周期中央値 {result['median_period_s']:.2f} s｜安静時正規化：{status}"
+        parts.append(f'<text x="{left+9}" y="{y_top+19}" font-size="{ANNOTATION_SIZE}" fill="{INK}">{html.escape(label)}</text>')
+    parts.append(f'<text transform="translate(26 {height/2}) rotate(-90)" text-anchor="middle" font-size="{AXIS_TITLE_SIZE}" fill="{INK}">補正センサ出力（V、吸気＋）</text>')
+    parts.append(f'<text x="{left+usable_w/2}" y="{height-8}" text-anchor="middle" font-size="{AXIS_TITLE_SIZE}" fill="{INK}">選択区間開始からの時間（s）</text>')
     parts.append('</svg>')
     path.write_text("\n".join(parts), encoding="utf-8")
 
 
-def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, stats_rows, qc_rows, change_rows, sensitivity_stats):
+def build_sensor_device_report(baseline_v, sensor_rows, representative):
+    bidirectional_n = sum(r["bidirectional_detected"] for r in sensor_rows)
+    total_inspiration = sum(r["n_peaks"] for r in sensor_rows)
+    total_expiration = sum(r["n_expiratory_troughs"] for r in sensor_rows)
+    total_pairable = sum(r["n_pairable_cycles"] for r in sensor_rows)
+    total_paired = sum(r["n_paired_cycles"] for r in sensor_rows)
+    weighted_pairing = total_paired / total_pairable if total_pairable else math.nan
+    insp_snr = [r["inspiration_peak_snr"] for r in sensor_rows]
+    exp_snr = [r["expiration_trough_snr"] for r in sensor_rows]
+    drift_abs = [r["estimated_center_drift_abs_mv"] for r in sensor_rows]
+    insp_cv = [r["inspiration_peak_cv"] for r in sensor_rows]
+    exp_cv = [r["expiration_trough_cv"] for r in sensor_rows]
+    raw_min = min(r["raw_min_v"] for r in sensor_rows)
+    raw_max = max(r["raw_max_v"] for r in sensor_rows)
+    min_headroom = min(r["minimum_headroom_v"] for r in sensor_rows)
+    saturation_total = sum(r["saturation_count"] for r in sensor_rows)
+    max_gap = max(r["max_gap_s"] for r in sensor_rows)
+    fs_values = [r["fs_hz"] for r in sensor_rows]
+
+    lines = [
+        "# MC20 センサデバイス性能解析",
+        "",
+        "## 対象範囲",
+        "",
+        "本解析は、マウスピース・空気圧回路・差圧センサ・DAQに記録された生電圧までをセンサデバイスとして評価する。`算出角度`、LabVIEWのゲイン処理、UnityおよびHMD表示は対象外とする。",
+        "",
+        "## 結論",
+        "",
+        f"- 全5名・15条件のうち `{bidirectional_n}/15区間` で、吸気ピークと呼気ピークをそれぞれ5回以上検出し、少なくとも5呼吸で吸気―呼気の対応を確認した。",
+        f"- 合計で吸気ピーク `{total_inspiration}` 個、呼気ピーク `{total_expiration}` 個を検出した。連続する吸気間 `{total_pairable}` 区間のうち `{total_paired}` 区間に呼気ピークがあり、対応率は `{100*weighted_pairing:.1f}%` だった。",
+        f"- 吸気ピーク／ノイズ比は `{min(insp_snr):.1f}～{max(insp_snr):.1f}`、呼気ピーク／ノイズ比は `{min(exp_snr):.1f}～{max(exp_snr):.1f}` だった。両方向ともノイズより十分大きい周期信号として検出された。",
+        f"- 生電圧は全主試行を通じて `{raw_min:.4f}～{raw_max:.4f} V` であり、センサ公称出力範囲 `0.33～2.97 V` 内だった。飽和判定は合計 `{saturation_total}` サンプル、最小ヘッドルームは `{min_headroom:.3f} V` だった。",
+        f"- 記録周波数は `{min(fs_values):.2f}～{max(fs_values):.2f} Hz`、解析窓内の最大サンプル間隔は `{max_gap*1000:.1f} ms` だった。",
+        f"- 前後10秒の生電圧中央値差の絶対値は中央値 `{med(drift_abs):.1f} mV`、最大 `{max(drift_abs):.1f} mV` だった。ただし、これは無圧記録ではなく呼吸中の中央値なので、センサだけのゼロ点ドリフトではなく呼吸様式の変化も含む。",
+        "",
+        "以上より、現有データからは、新しい差圧センサデバイスが主試行全区間で吸気と呼気の両方向を、飽和せず、ノイズから分離可能な波形として記録できたと判断する。",
+        "",
+        "## 指標の定義",
+        "",
+        f"- 共通ゼロ圧基準は `{baseline_v:.4f} V`。`基準電圧－生電圧` を吸気正方向とした。",
+        f"- 公称圧力換算はHoneywell SSCDRRN025MDAA3の感度 `{SENSOR_SENSITIVITY_V_PER_KPA:.3f} V/kPa` を用いた。個別の無圧校正値がないため、換算値は校正済み絶対圧ではない。",
+        "- 呼気ピークは、吸気正方向波形を反転して吸気と同じノイズ適応型基準で検出した谷である。",
+        "- 吸気―呼気対応率は、連続する吸気ピークの間に検出呼気ピークが1個以上ある区間の割合である。",
+        f"- 推定中心変化は、各40秒区間の最初と最後の `{DRIFT_WINDOW_S:.0f}秒` における生電圧中央値の差である。真のゼロ点ドリフトとは区別する。",
+        "- 呼吸間CVは自然な呼吸の変動、姿勢、リーク、センサ変動を合わせた値であり、センサ単体の再現性ではない。",
+        "",
+        "## 参加者・条件別結果",
+        "",
+        "| 参加者 | 条件 | 吸気数 | 呼気数 | 対応率 | 吸気ピーク | 呼気ピーク | 吸気SNR | 呼気SNR | 中心差 | 吸気CV | 呼気CV | 飽和 |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for row in sensor_rows:
+        lines.append(
+            f"| {row['subject_id']} | {row['condition']} | {row['n_peaks']} | {row['n_expiratory_troughs']} | "
+            f"{100*row['bidirectional_pairing_rate']:.1f}% | {row['median_inspiratory_peak_kpa_nominal']:.3f} kPa | "
+            f"{row['median_expiratory_depth_kpa_nominal']:.3f} kPa | {row['inspiration_peak_snr']:.1f} | "
+            f"{row['expiration_trough_snr']:.1f} | {row['estimated_center_drift_v']*1000:+.1f} mV | "
+            f"{100*row['inspiration_peak_cv']:.1f}% | {100*row['expiration_trough_cv']:.1f}% | {row['saturation_count']} |"
+        )
+    lines.extend([
+        "",
+        "呼吸間変動の参加者・条件中央値は、吸気ピークCV "
+        f"`{100*med(insp_cv):.1f}%`、呼気ピークCV `{100*med(exp_cv):.1f}%` だった。これは計測波形の反復性を表す記述値であり、既知の同一圧力を繰り返し入力したセンサ校正値ではない。",
+        "",
+        "## 代表波形",
+        "",
+        f"代表波形には `{representative['subject_id']} {representative['condition']}` を用いた。全15区間のうち、吸気・呼気の小さい方のSNRが中央値に最も近い区間を機械的に選び、見栄えによる恣意的選択を避けた。`figures/sensor_bidirectional_representative.svg` では橙色の三角が吸気ピーク、青色のひし形が呼気ピークである。縦軸は校正済み絶対圧と誤解されないよう、実測に基づく補正センサ出力（V）とした。",
+        "",
+        "## 現有データから証明できないこと",
+        "",
+        "- 既知圧力を入力したときの絶対精度・直線性・ヒステリシス",
+        "- 無圧状態だけを連続記録した真のゼロ点ドリフト",
+        "- 配管単体の定量的リーク率",
+        "- センサ単体の1 ms応答や空気圧回路全体の応答時間の実測",
+        "",
+        "これらは追加のベンチ試験がない限り、公称仕様または未確認事項として扱う。",
+        "",
+        "## 出力ファイル",
+        "",
+        "- `sensor_device_metrics.csv`: 参加者×条件のセンサ性能指標",
+        "- `sensor_breath_pairs.csv`: 1呼吸ごとの吸気・呼気対応",
+        "- `figures/sensor_bidirectional_representative.svg`: 吸気・呼気の代表波形",
+        "- `figures/sensor_device_performance.svg`: 全15区間の性能要約",
+    ])
+    (SENSOR_OUT / "sensor_device_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, stats_rows, qc_rows, change_rows, sensitivity_stats, sensor_rows):
     primary_metrics = ["median_peak_v", "median_ptp_per_breath_vs", "median_period_s"]
     labels = {
         "median_peak_v": "吸気ピーク中央値 (V)",
@@ -622,6 +953,7 @@ def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, st
         "## データ品質",
         "",
         f"- 主試行は `{sum(r['accepted_main'] for r in qc_rows if r['recording_type']=='main')}/15` 区間を採用した。センサレンジ端（0.34 V以下または2.96 V以上）への到達はなかった。",
+        f"- 双方向評価では吸気ピーク{sum(r['n_peaks'] for r in sensor_rows)}個、呼気ピーク{sum(r['n_expiratory_troughs'] for r in sensor_rows)}個を検出し、評価可能な{sum(r['n_paired_cycles'] for r in sensor_rows)}/{sum(r['n_pairable_cycles'] for r in sensor_rows)}区間で吸気と呼気が対応した。吸気・呼気を含むデバイス評価の詳細は [センサデバイス性能レポート](../sensor_device/sensor_device_report.md) に示す。",
         "- 14区間は先頭40秒を使用した。sub05 Normalのみ実測38.428秒を使用し、補完しなかった。全区間38秒に揃えた感度分析も保存した。",
         "- sub01・sub03は、保存CSVのLowゲイン列だけが誤ってK=150へ書き換えられていた。解析用補正版でK=200へ戻した。生電圧を含む他4列は変更していない。",
         "- sub02は確認済み補正版を使用し、NormalをK=500として扱った。生電圧は変更していない。",
@@ -655,20 +987,20 @@ def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, st
         "",
         f"High−Lowの参加者内差の中央値は、吸気ピーク `{peak_diff:.4f} V`、1呼吸当たりPTP `{ptp_diff:.4f} V·s` だった。Wilcoxon exact pはそれぞれ `{peak_w['p_value']:.4f}`（rank-biserial `{peak_w['effect_size']:.3f}`）、`{ptp_w['p_value']:.4f}`（rank-biserial `{ptp_w['effect_size']:.3f}`）で、有意ではない。PTPの群別中央値はHighの方がLowより大きいが、対応差では4/5名がHigh < Lowであり、sub04の逆方向変化と個人差の影響を受けている。",
         "",
-        "個人差が大きいため、群中央値だけではなく個人線図を併記する。Wilcoxonのexact pとHolm補正値は `statistical_tests.csv` に保存したが、n=5では全員同方向でも両側pの最小値は0.0625であり、有意差の有無を主結論にしない。",
+        "個人差が大きいため、群中央値だけではなく個人線図を併記する。Wilcoxonのexact pとHolm補正値は `../statistics/statistical_tests.csv` に保存したが、n=5では全員同方向でも両側pの最小値は0.0625であり、有意差の有無を主結論にしない。",
         "",
         "## 安静時解析",
         "",
-        "鼻をつまんだ安静呼吸60秒として別に処理した。sub04を除く4名について、安静時基準の比率を `objective_metrics.csv` に保存した。これはMC20発表の主要アウトカムには使用しない。",
+        "鼻をつまんだ安静呼吸60秒として別に処理した。sub04を除く4名について、安静時基準の比率を `objective_metrics.csv` に保存した。安静時固有の結果は `../rest/` に分けた。これはMC20発表の主要アウトカムには使用しない。",
         "",
         "## 感度分析",
         "",
-        "0.5 Hzローパス、および全条件を共通38秒に揃えた再解析でも、吸気ピークと1呼吸当たりPTPはともにLow > Normalが3/5名、High < Lowが4/5名で、Friedman Q=1.600、exact p=0.5216、W=0.160だった。主要な方向性はフィルタ設定やsub05 Normalの短さでは変わらなかった。詳細は `sensitivity_metrics.csv` と `sensitivity_statistics.csv` に保存した。",
+        "0.5 Hzローパス、および全条件を共通38秒に揃えた再解析でも、吸気ピークと1呼吸当たりPTPはともにLow > Normalが3/5名、High < Lowが4/5名で、Friedman Q=1.600、exact p=0.5216、W=0.160だった。主要な方向性はフィルタ設定やsub05 Normalの短さでは変わらなかった。詳細は `../statistics/sensitivity_metrics.csv` と `../statistics/sensitivity_statistics.csv` に保存した。",
         "",
         "## 解析前提として残る注意点",
         "",
         "- 吸気極性は、陰圧の物理方向、卒論系の反転規則、および実測波形の周期性から確定した。配管の＋/−ポート対応を実験記録で再確認できれば、最終発表前の根拠がさらに明確になる。",
-        "- 圧力への校正式が未確認のため、振幅はV、PTPはV·sで示す。kPaへ換算しない。",
+        "- 設計書から公称感度0.528 V/kPaを確認した。主解析は実測値のV・V·sで示し、kPa・kPa·sへ換算する場合は、独立した実機校正値ではなく「公称感度と推定ゼロ点による概算値」と明記する。",
         "- Normal→Low→Highの固定順序なので、条件効果と時間・慣れの効果を統計的に分離できない。",
         "- n=5の小標本なので、統計検定は探索的である。",
         "",
@@ -677,24 +1009,23 @@ def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, st
         "- `phase_metadata.csv`: フェーズ抽出と実ゲイン",
         "- `objective_metrics.csv`: 主解析値、Normal正規化、安静時正規化",
         "- `breath_metrics.csv`: 1呼吸ごとのピーク・周期・PTP",
-        "- `group_summary.csv`: 条件別記述統計",
-        "- `statistical_tests.csv`: Friedman・Wilcoxon検定と効果量",
-        "- `sensitivity_metrics.csv`: 0.5 Hzおよび共通38秒解析",
-        "- `sensitivity_statistics.csv`: 感度分析のFriedman検定と方向一致数",
-        "- `rest_metadata.csv`, `rest_metrics.csv`: 安静時解析",
-        "- `qc_summary.csv`: 採否と品質指標",
-        "- `figures/`: QC波形図と個人軌跡",
+        "- `figures/`: 主波形の個人軌跡",
+        "- `../statistics/`: 記述統計、検定、感度分析、変化量",
+        "- `../rest/`: 安静時解析",
+        "- `../sensor_device/`: センサ性能解析",
+        "- `../qc/`: 採否・品質指標と参加者別QC波形",
         "",
         "---",
         "",
-        "解析スクリプト: `../analyze_mc20_waveforms.py`",
+        "解析スクリプト: `../../analyze_mc20_waveforms.py`",
     ]
-    (OUT / "analysis_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (WAVEFORM_OUT / "analysis_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    FIG.mkdir(parents=True, exist_ok=True)
+    for directory in [WAVEFORM_OUT, STATISTICS_OUT, SENSOR_OUT, REST_OUT, QC_OUT,
+                      WAVEFORM_FIG, SENSOR_FIG, REST_FIG, QC_FIG]:
+        directory.mkdir(parents=True, exist_ok=True)
     main_rows = {}
     load_info = {}
     for subject in SUBJECTS:
@@ -707,6 +1038,7 @@ def main():
     qc_rows = []
     sensitivity = []
     phase_plot_data = {}
+    sensor_rows = []
 
     for subject in SUBJECTS:
         rows = main_rows[subject]
@@ -732,7 +1064,7 @@ def main():
                 "full_40s_available": phase["available_s"] >= TARGET_WINDOW_S,
             }
             phase_meta.append(meta)
-            record = {k: v for k, v in result.items() if k not in ["t_rel", "raw_signed", "filtered", "peak_indices", "breath_rows"]}
+            record = {k: v for k, v in result.items() if k not in ["t_rel", "raw_signed", "filtered", "peak_indices", "trough_indices", "breath_rows"]}
             record.update({
                 "subject_id": subject,
                 "condition": phase["condition"],
@@ -744,7 +1076,25 @@ def main():
             })
             objective.append(record)
             for row in result["breath_rows"]:
-                breath_rows.append({"subject_id": subject, "condition": phase["condition"], **row})
+                breath_rows.append({
+                    "subject_id": subject,
+                    "condition": phase["condition"],
+                    **row,
+                    "peak_height_kpa_nominal": row["peak_height_v"] / SENSOR_SENSITIVITY_V_PER_KPA,
+                    "expiratory_depth_kpa_nominal": row["expiratory_depth_v"] / SENSOR_SENSITIVITY_V_PER_KPA if math.isfinite(row["expiratory_depth_v"]) else math.nan,
+                    "ptp_per_breath_kpas_nominal": row["ptp_per_breath_vs"] / SENSOR_SENSITIVITY_V_PER_KPA,
+                    "expiratory_area_kpas_nominal": row["expiratory_area_vs"] / SENSOR_SENSITIVITY_V_PER_KPA,
+                })
+            sensor_record = {
+                k: v for k, v in result.items()
+                if k not in ["t_rel", "raw_signed", "filtered", "peak_indices", "trough_indices", "breath_rows"]
+            }
+            sensor_record.update({
+                "subject_id": subject,
+                "condition": phase["condition"],
+                "source_file": main_path(subject).name,
+            })
+            sensor_rows.append(sensor_record)
             qc_rows.append({
                 "subject_id": subject,
                 "recording_type": "main",
@@ -770,7 +1120,21 @@ def main():
                     "subject_id": subject, "condition": phase["condition"], "variant": variant,
                     **{k: sr[k] for k in ["duration_s", "cutoff_hz", "n_peaks", "median_peak_v", "median_period_s", "total_ptp_vs", "ptp_per_s_v", "median_ptp_per_breath_vs"]},
                 })
-        svg_line_plot(FIG / f"main_qc_{subject}.svg", subject, phase_plot_data[subject])
+        svg_line_plot(QC_FIG / f"main_qc_{subject}.svg", subject, phase_plot_data[subject])
+
+    quality_values = [min(r["inspiration_peak_snr"], r["expiration_trough_snr"]) for r in sensor_rows]
+    representative_quality = med(quality_values)
+    representative_row = min(
+        sensor_rows,
+        key=lambda r: abs(min(r["inspiration_peak_snr"], r["expiration_trough_snr"]) - representative_quality),
+    )
+    representative_result = next(
+        result
+        for result in phase_plot_data[representative_row["subject_id"]]
+        if result["condition"] == representative_row["condition"]
+    )
+    svg_sensor_bidirectional_plot(SENSOR_FIG / "sensor_bidirectional_representative.svg", representative_result)
+    svg_sensor_performance_summary(SENSOR_FIG / "sensor_device_performance.svg", sensor_rows)
 
     rest_meta = []
     rest_metrics = []
@@ -793,7 +1157,7 @@ def main():
             "longest_positive_gain_run_s": longest_run_s,
             "continuous_60s_marker": marker_ok, "accepted_rest_normalization": accepted_rest,
         })
-        rest_record = {k: v for k, v in result.items() if k not in ["t_rel", "raw_signed", "filtered", "peak_indices", "breath_rows"]}
+        rest_record = {k: v for k, v in result.items() if k not in ["t_rel", "raw_signed", "filtered", "peak_indices", "trough_indices", "breath_rows"]}
         rest_record.update({"subject_id": subject, "source_file": path.name, "accepted_rest_normalization": accepted_rest})
         rest_metrics.append(rest_record)
         qc_rows.append({
@@ -804,7 +1168,7 @@ def main():
             "accepted_main": "", "accepted_rest_normalization": accepted_rest,
             "qc_note": "" if accepted_rest else reason,
         })
-    svg_rest_plot(FIG / "rest_qc.svg", rest_plot_data)
+    svg_rest_plot(REST_FIG / "rest_qc.svg", rest_plot_data)
 
     # Normalおよび安静時による被験者内正規化。
     obj_by_key = {(r["subject_id"], r["condition"]): r for r in objective}
@@ -890,7 +1254,8 @@ def main():
     phase_fields = ["subject_id","source_file","condition","order","start_s","end_s","available_s","gain_median","gain_min","gain_max","analysis_start_s","analysis_end_s","analysis_duration_s","target_window_s","full_40s_available"]
     metric_fields = ["subject_id","condition","source_file","gain_median","gain_min","gain_max","start_s","end_s","duration_s","n_samples","fs_hz","cutoff_hz","baseline_v","polarity","noise_sigma_v","prominence_threshold_v","height_threshold_v","n_peaks","n_periods","n_complete_breaths","median_peak_v","mean_peak_v","median_period_s","mean_period_s","total_ptp_vs","ptp_per_s_v","median_ptp_per_breath_vs","mean_ptp_per_breath_vs","raw_min_v","raw_max_v","saturation_count","max_gap_s","gap_count_gt_3x","accepted_main"] + [f"{m}_ratio_normal" for m in norm_metrics] + [f"{m}_ratio_rest" for m in norm_metrics]
     rest_fields = ["subject_id","source_file","start_s","end_s","duration_s","n_samples","fs_hz","cutoff_hz","baseline_v","polarity","noise_sigma_v","prominence_threshold_v","height_threshold_v","n_peaks","n_periods","n_complete_breaths","median_peak_v","mean_peak_v","median_period_s","mean_period_s","total_ptp_vs","ptp_per_s_v","median_ptp_per_breath_vs","mean_ptp_per_breath_vs","raw_min_v","raw_max_v","saturation_count","max_gap_s","gap_count_gt_3x","accepted_rest_normalization"]
-    breath_fields = ["subject_id","condition","breath_index","peak_time_rel_s","peak_time_abs_s","peak_height_v","prominence_v","cycle_start_rel_s","cycle_end_rel_s","period_s","ptp_per_breath_vs"]
+    breath_fields = ["subject_id","condition","breath_index","peak_time_rel_s","peak_time_abs_s","peak_height_v","peak_height_kpa_nominal","prominence_v","expiratory_trough_time_rel_s","expiratory_trough_time_abs_s","expiratory_depth_v","expiratory_depth_kpa_nominal","expiratory_prominence_v","cycle_start_rel_s","cycle_end_rel_s","period_s","ptp_per_breath_vs","ptp_per_breath_kpas_nominal","expiratory_area_vs","expiratory_area_kpas_nominal","paired_bidirectional"]
+    sensor_fields = ["subject_id","condition","source_file","start_s","end_s","duration_s","n_samples","fs_hz","baseline_v","noise_sigma_v","n_peaks","n_expiratory_troughs","n_pairable_cycles","n_paired_cycles","bidirectional_pairing_rate","bidirectional_detected","median_peak_v","median_inspiratory_peak_kpa_nominal","median_expiratory_depth_v","median_expiratory_depth_kpa_nominal","median_inspiratory_ptp_kpas_nominal","median_expiratory_area_kpas_nominal","inspiration_peak_snr","expiration_trough_snr","inspiration_peak_cv","expiration_trough_cv","respiratory_period_cv","center_start_v","center_end_v","estimated_center_drift_v","estimated_center_drift_abs_mv","raw_min_v","raw_max_v","raw_span_v","lower_headroom_v","upper_headroom_v","minimum_headroom_v","used_sensor_output_span_pct","saturation_low_count","saturation_high_count","saturation_count","max_gap_s","gap_count_gt_3x"]
     qc_fields = ["subject_id","recording_type","condition","source_file","total_rows","valid_rows","invalid_rows","fs_hz","median_dt_s","max_gap_s","gap_count_gt_3x","nonpositive_time_steps","phase_rise_count","analysis_duration_s","n_peaks","n_complete_breaths","noise_sigma_v","saturation_count","accepted_main","accepted_rest_normalization","qc_note"]
     stats_fields = ["metric","test","comparison","n","statistic","p_value","p_holm","effect_name","effect_size","n_positive","n_negative","permutations"]
     sensitivity_fields = ["subject_id","condition","variant","duration_s","cutoff_hz","n_peaks","median_peak_v","median_period_s","total_ptp_vs","ptp_per_s_v","median_ptp_per_breath_vs"]
@@ -899,24 +1264,28 @@ def main():
     group_fields = ["metric","condition","n","median","q1","q3","min","max","mean"]
     change_fields = ["subject_id"] + [f"{m}_{suffix}" for m in norm_metrics for suffix in ["low_minus_normal","high_minus_low","high_minus_normal","low_over_normal","high_over_low","high_over_normal"]]
 
-    write_csv(OUT / "phase_metadata.csv", phase_meta, phase_fields)
-    write_csv(OUT / "objective_metrics.csv", objective, metric_fields)
-    write_csv(OUT / "breath_metrics.csv", breath_rows, breath_fields)
-    write_csv(OUT / "rest_metadata.csv", rest_meta, rest_meta_fields)
-    write_csv(OUT / "rest_metrics.csv", rest_metrics, rest_fields)
-    write_csv(OUT / "qc_summary.csv", qc_rows, qc_fields)
-    write_csv(OUT / "group_summary.csv", group_summary, group_fields)
-    write_csv(OUT / "statistical_tests.csv", stats_rows, stats_fields)
-    write_csv(OUT / "sensitivity_metrics.csv", sensitivity, sensitivity_fields)
-    write_csv(OUT / "sensitivity_statistics.csv", sensitivity_stats, sensitivity_stats_fields)
-    write_csv(OUT / "change_scores.csv", change_rows, change_fields)
-    svg_group_plot(FIG / "group_primary_metrics.svg", objective)
-    svg_group_plot(FIG / "group_normalized_metrics.svg", objective, normalized=True)
-    build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, stats_rows, qc_rows, change_rows, sensitivity_stats)
+    write_csv(WAVEFORM_OUT / "phase_metadata.csv", phase_meta, phase_fields)
+    write_csv(WAVEFORM_OUT / "objective_metrics.csv", objective, metric_fields)
+    write_csv(WAVEFORM_OUT / "breath_metrics.csv", breath_rows, breath_fields)
+    write_csv(SENSOR_OUT / "sensor_breath_pairs.csv", breath_rows, breath_fields)
+    write_csv(SENSOR_OUT / "sensor_device_metrics.csv", sensor_rows, sensor_fields)
+    write_csv(REST_OUT / "rest_metadata.csv", rest_meta, rest_meta_fields)
+    write_csv(REST_OUT / "rest_metrics.csv", rest_metrics, rest_fields)
+    write_csv(QC_OUT / "qc_summary.csv", qc_rows, qc_fields)
+    write_csv(STATISTICS_OUT / "group_summary.csv", group_summary, group_fields)
+    write_csv(STATISTICS_OUT / "statistical_tests.csv", stats_rows, stats_fields)
+    write_csv(STATISTICS_OUT / "sensitivity_metrics.csv", sensitivity, sensitivity_fields)
+    write_csv(STATISTICS_OUT / "sensitivity_statistics.csv", sensitivity_stats, sensitivity_stats_fields)
+    write_csv(STATISTICS_OUT / "change_scores.csv", change_rows, change_fields)
+    svg_group_plot(WAVEFORM_FIG / "group_primary_metrics.svg", objective)
+    svg_group_plot(WAVEFORM_FIG / "group_normalized_metrics.svg", objective, normalized=True)
+    build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, stats_rows, qc_rows, change_rows, sensitivity_stats, sensor_rows)
+    build_sensor_device_report(baseline_v, sensor_rows, representative_row)
 
     print(f"baseline_v={baseline_v:.6f} (modal bin n={baseline_mode_count}/{baseline_candidate_count})")
     print(f"main accepted={sum(r['accepted_main'] for r in qc_rows if r['recording_type']=='main')}/15")
     print(f"rest normalization accepted={sum(r.get('accepted_rest_normalization') is True for r in qc_rows)}/5")
+    print(f"bidirectional detected={sum(r['bidirectional_detected'] for r in sensor_rows)}/15")
     print(f"outputs={OUT}")
 
 
