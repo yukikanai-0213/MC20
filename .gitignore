@@ -2,7 +2,12 @@
 *.png
 *.csv
 *.docx
+__pycache__/
+*.pyc
+Thumbs.db
+.DS_Store
 /解析/subjects.txt
+/解析/results/figures/
 /領収書_金井.pdf
 
 /若手奨励/
