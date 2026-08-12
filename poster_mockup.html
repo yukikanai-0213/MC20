@@ -185,11 +185,18 @@ body.nodummy .dummy{display:none;}
 body.outline .card,body.outline .summary,body.outline .message,body.outline .header{outline:1.2mm solid rgba(255,0,0,.55);outline-offset:-0.6mm;}
 
 /* ---------- print ---------- */
+/* 背景色・背景画像を印刷でも保持する。これが無いと、Chromeの
+   「背景のグラフィック」がOFFのとき帯の色が全部抜けて白紙になる。 */
+html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 @page{size:841mm 1189mm;margin:0;}
 @media print{
+  *,*::before,*::after{
+    -webkit-print-color-adjust:exact !important;
+    print-color-adjust:exact !important;
+  }
   body{background:#fff;}
   .toolbar{display:none;}
-  .stage{margin:0;}
+  .stage{margin:0;width:auto !important;height:auto !important;}
   .page{transform:none;box-shadow:none;}
 }
 </style>
