@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MC20口腔内圧波形の再現可能な解析（標準ライブラリのみ）。"""
+"""MC20口腔内圧波形の再現可能な解析（PNG出力のみPillowを使用）。"""
 
 from __future__ import annotations
 
@@ -36,6 +36,7 @@ from figure_style import (
     marker_svg,
     render_individual_trajectories,
     svg_start,
+    svg_to_png,
 )
 
 
@@ -47,6 +48,8 @@ SENSOR_OUT = OUT / "sensor_device"
 REST_OUT = OUT / "rest"
 QC_OUT = OUT / "qc"
 WAVEFORM_FIG = WAVEFORM_OUT / "figures"
+INSPIRATION_FIG = WAVEFORM_OUT / "inspiration" / "figures"
+EXPIRATION_FIG = WAVEFORM_OUT / "expiration" / "figures"
 SENSOR_FIG = SENSOR_OUT / "figures"
 REST_FIG = REST_OUT / "figures"
 QC_FIG = QC_OUT / "figures"
@@ -309,6 +312,7 @@ def analyze_segment(rows, start_s, requested_s, baseline_v, cutoff_hz):
             "paired_bidirectional": trough_idx is not None,
         })
     total_ptp = integrate_positive(t, filtered)
+    total_expiratory_area = integrate_negative_magnitude(t, filtered)
     duration = t[-1] - t[0]
     saturation_low_count = sum(r[3] <= 0.34 for r in segment)
     saturation_high_count = sum(r[3] >= 2.96 for r in segment)
@@ -359,10 +363,13 @@ def analyze_segment(rows, start_s, requested_s, baseline_v, cutoff_hz):
         "mean_expiratory_depth_v": mean(trough_depths),
         "median_paired_expiratory_depth_v": med(paired_expiratory_depths),
         "median_expiratory_area_vs": med(expiratory_areas),
+        "mean_expiratory_area_vs": mean(expiratory_areas),
         "median_period_s": med(periods),
         "mean_period_s": mean(periods),
         "total_ptp_vs": total_ptp,
         "ptp_per_s_v": total_ptp / duration if duration > 0 else math.nan,
+        "total_expiratory_area_vs": total_expiratory_area,
+        "expiratory_area_per_s_v": total_expiratory_area / duration if duration > 0 else math.nan,
         "median_ptp_per_breath_vs": med(breath_ptp),
         "mean_ptp_per_breath_vs": mean(breath_ptp),
         "median_inspiratory_peak_kpa_nominal": med(peak_values) / SENSOR_SENSITIVITY_V_PER_KPA,
@@ -547,11 +554,13 @@ def svg_line_plot(path, subject, phase_results):
     max_abs = max(max(abs(x) for x in r["filtered"]) for r in phase_results)
     max_abs = max(max_abs, 0.01) * 1.08
     title = f"{subject}：主試行波形の品質確認"
-    parts = svg_start(width, height, title, "Normal、Low、Highの40秒呼吸波形。灰色が未平滑化波形、色線が平滑化波形、三角が検出吸気ピーク。")
+    parts = svg_start(width, height, title, "Normal、Low、Highの40秒呼吸波形。灰色が未平滑化波形、色線が平滑化波形、上向き三角が吸気ピーク、ひし形が呼気ピーク。")
     parts.append(f'<text x="{left}" y="31" font-size="{TITLE_SIZE}" font-weight="bold" fill="{INK}">{html.escape(title)}</text>')
     parts.append(f'<line x1="850" y1="26" x2="875" y2="26" stroke="{RAW}" stroke-width="1.5"/><text x="882" y="31" font-size="{LEGEND_SIZE}" fill="{INK}">未平滑化</text>')
-    parts.append(marker_svg("triangle", 1015, 26, INSPIRATION_COLOR, size=4.5))
-    parts.append(f'<text x="1027" y="31" font-size="{LEGEND_SIZE}" fill="{INK}">吸気ピーク</text>')
+    parts.append(marker_svg("triangle", 965, 26, INSPIRATION_COLOR, size=4.5))
+    parts.append(f'<text x="977" y="31" font-size="{LEGEND_SIZE}" fill="{INK}">吸気</text>')
+    parts.append(marker_svg("diamond", 1055, 26, EXPIRATION_COLOR, size=4.5))
+    parts.append(f'<text x="1067" y="31" font-size="{LEGEND_SIZE}" fill="{INK}">呼気</text>')
     for panel, result in enumerate(phase_results):
         y_top = top + panel * (panel_h + gap)
         y_mid = y_top + panel_h / 2
@@ -576,12 +585,15 @@ def svg_line_plot(path, subject, phase_results):
         parts.append(f'<polyline points="{filt_points}" fill="none" stroke="{CONDITION_COLORS[result["condition"]]}" stroke-width="2.2"/>')
         for idx in result["peak_indices"]:
             parts.append(marker_svg("triangle", xp(result["t_rel"][idx]), yp(result["filtered"][idx]), INSPIRATION_COLOR, size=4.2))
-        label = f"{result['condition']}（K = {result['gain_median']:.0f}）｜吸気ピーク {result['n_peaks']}回｜呼吸周期中央値 {result['median_period_s']:.2f} s"
+        for idx in result["trough_indices"]:
+            parts.append(marker_svg("diamond", xp(result["t_rel"][idx]), yp(result["filtered"][idx]), EXPIRATION_COLOR, size=4.2))
+        label = f"{result['condition']}（K = {result['gain_median']:.0f}）｜吸気 {result['n_peaks']}回｜呼気 {result['n_expiratory_troughs']}回｜呼吸周期中央値 {result['median_period_s']:.2f} s"
         parts.append(f'<text x="{left+9}" y="{y_top+20}" font-size="{ANNOTATION_SIZE}" fill="{INK}">{html.escape(label)}</text>')
     parts.append(f'<text transform="translate(26 {height/2}) rotate(-90)" text-anchor="middle" font-size="{AXIS_TITLE_SIZE}" fill="{INK}">補正センサ出力（V、吸気＋）</text>')
     parts.append(f'<text x="{left+usable_w/2}" y="{height-8}" text-anchor="middle" font-size="{AXIS_TITLE_SIZE}" fill="{INK}">条件開始からの時間（s）</text>')
     parts.append('</svg>')
     path.write_text("\n".join(parts), encoding="utf-8")
+    svg_to_png(path)
 
 
 def svg_sensor_bidirectional_plot(path, result):
@@ -638,6 +650,7 @@ def svg_sensor_bidirectional_plot(path, result):
         '</svg>',
     ])
     path.write_text("\n".join(parts), encoding="utf-8")
+    svg_to_png(path)
 
 
 def svg_sensor_performance_summary(path, sensor_rows):
@@ -714,11 +727,26 @@ def svg_sensor_performance_summary(path, sensor_rows):
     parts.append(f'<text x="35" y="625" font-size="{ANNOTATION_SIZE}" fill="{MUTED}">波形中心差は参加者の呼吸変動を含む参考値であり、センサ単体のゼロ点ドリフトではない。</text>')
     parts.append('</svg>')
     path.write_text("\n".join(parts), encoding="utf-8")
+    svg_to_png(path)
 
 
-def svg_group_plot(path, objective_rows, normalized=False):
+def svg_group_plot(path, objective_rows, normalized=False, direction="inspiration"):
     by_key = {(r["subject_id"], r["condition"]): r for r in objective_rows}
-    if normalized:
+    if direction == "expiration" and normalized:
+        definitions = [
+            ("median_expiratory_depth_v_ratio_normal", "呼気ピーク深さ", "Normal比（無次元）"),
+            ("median_expiratory_area_vs_ratio_normal", "1呼吸当たり呼気面積", "Normal比（無次元）"),
+            ("median_period_s_ratio_normal", "呼吸周期", "Normal比（無次元）"),
+        ]
+        figure_title = "呼気波形指標の個人内変化（Normal基準）"
+    elif direction == "expiration":
+        definitions = [
+            ("median_expiratory_depth_v", "呼気ピーク深さ", "中央値（V）"),
+            ("median_expiratory_area_vs", "1呼吸当たり呼気面積", "中央値（V·s）"),
+            ("median_period_s", "呼吸周期", "中央値（s）"),
+        ]
+        figure_title = "呼気波形指標の個人内変化"
+    elif normalized:
         definitions = [
             ("median_peak_v_ratio_normal", "吸気ピーク", "Normal比（無次元）"),
             ("median_ptp_per_breath_vs_ratio_normal", "1呼吸当たり吸気PTP", "Normal比（無次元）"),
@@ -743,13 +771,41 @@ def svg_group_plot(path, objective_rows, normalized=False):
     render_individual_trajectories(path, SUBJECTS, CONDITIONS, panels, figure_title, normalized=normalized)
 
 
+def svg_bidirectional_normalized_plot(path, objective_rows):
+    """吸気と呼気の変化方向を同一尺度で比較する補助図。"""
+    by_key = {(r["subject_id"], r["condition"]): r for r in objective_rows}
+    definitions = [
+        ("median_peak_v_ratio_normal", "吸気ピーク"),
+        ("median_expiratory_depth_v_ratio_normal", "呼気ピーク深さ"),
+        ("median_ptp_per_breath_vs_ratio_normal", "吸気PTP／呼吸"),
+        ("median_expiratory_area_vs_ratio_normal", "呼気面積／呼吸"),
+    ]
+    panels = [
+        {
+            "title": title,
+            "ylabel": "Normal比（無次元）",
+            "values": [[by_key[(subject, condition)][metric] for condition in CONDITIONS] for subject in SUBJECTS],
+            "reference": 1.0,
+        }
+        for metric, title in definitions
+    ]
+    render_individual_trajectories(
+        path,
+        SUBJECTS,
+        CONDITIONS,
+        panels,
+        "吸気・呼気指標の個人内変化（Normal基準）",
+        normalized=True,
+    )
+
+
 def svg_rest_plot(path, rest_plot_data):
     width, height = 1200, 965
     left, right, top = 105, 30, 58
     panel_h, gap = 150, 32
     usable_w = width - left - right
     title = "安静時波形の品質確認（選択した60 s区間）"
-    parts = svg_start(width, height, title, "鼻をつまんだ安静呼吸の60秒波形。三角が検出吸気ピーク。sub04は正規化から除外。")
+    parts = svg_start(width, height, title, "鼻をつまんだ安静呼吸の60秒波形。上向き三角が吸気ピーク、ひし形が呼気ピーク。sub04は正規化から除外。")
     parts.append(f'<text x="{left}" y="31" font-size="{TITLE_SIZE}" font-weight="bold" fill="{INK}">{title}</text>')
     for panel, item in enumerate(rest_plot_data):
         result = item["result"]
@@ -775,13 +831,16 @@ def svg_rest_plot(path, rest_plot_data):
         parts.append(f'<polyline points="{points}" fill="none" stroke="{color}" stroke-width="2.2"/>')
         for idx in result["peak_indices"]:
             parts.append(marker_svg("triangle", xp(result["t_rel"][idx]), yp(result["filtered"][idx]), INSPIRATION_COLOR, size=3.8))
+        for idx in result["trough_indices"]:
+            parts.append(marker_svg("diamond", xp(result["t_rel"][idx]), yp(result["filtered"][idx]), EXPIRATION_COLOR, size=3.8))
         status = "採用" if item["accepted"] else "除外"
-        label = f"{item['subject']}｜吸気ピーク {result['n_peaks']}回｜呼吸周期中央値 {result['median_period_s']:.2f} s｜安静時正規化：{status}"
+        label = f"{item['subject']}｜吸気 {result['n_peaks']}回｜呼気 {result['n_expiratory_troughs']}回｜呼吸周期中央値 {result['median_period_s']:.2f} s｜安静時正規化：{status}"
         parts.append(f'<text x="{left+9}" y="{y_top+19}" font-size="{ANNOTATION_SIZE}" fill="{INK}">{html.escape(label)}</text>')
     parts.append(f'<text transform="translate(26 {height/2}) rotate(-90)" text-anchor="middle" font-size="{AXIS_TITLE_SIZE}" fill="{INK}">補正センサ出力（V、吸気＋）</text>')
     parts.append(f'<text x="{left+usable_w/2}" y="{height-8}" text-anchor="middle" font-size="{AXIS_TITLE_SIZE}" fill="{INK}">選択区間開始からの時間（s）</text>')
     parts.append('</svg>')
     path.write_text("\n".join(parts), encoding="utf-8")
+    svg_to_png(path)
 
 
 def build_sensor_device_report(baseline_v, sensor_rows, representative):
@@ -872,10 +931,18 @@ def build_sensor_device_report(baseline_v, sensor_rows, representative):
 
 
 def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, stats_rows, qc_rows, change_rows, sensitivity_stats, sensor_rows):
-    primary_metrics = ["median_peak_v", "median_ptp_per_breath_vs", "median_period_s"]
+    primary_metrics = [
+        "median_peak_v",
+        "median_ptp_per_breath_vs",
+        "median_expiratory_depth_v",
+        "median_expiratory_area_vs",
+        "median_period_s",
+    ]
     labels = {
         "median_peak_v": "吸気ピーク中央値 (V)",
-        "median_ptp_per_breath_vs": "1呼吸当たりPTP中央値 (V·s)",
+        "median_ptp_per_breath_vs": "1呼吸当たり吸気PTP中央値 (V·s)",
+        "median_expiratory_depth_v": "呼気ピーク深さ中央値 (V)",
+        "median_expiratory_area_vs": "1呼吸当たり呼気面積中央値 (V·s)",
         "median_period_s": "呼吸周期中央値 (s)",
     }
     summary_map = {(r["metric"], r["condition"]): r for r in group_summary}
@@ -894,6 +961,16 @@ def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, st
     ptp_low_normal_changes = []
     ptp_high_low_changes = []
     ptp_high_normal_changes = []
+    exp_peak_low_normal_changes = []
+    exp_peak_high_low_changes = []
+    exp_peak_high_normal_changes = []
+    exp_area_low_normal_changes = []
+    exp_area_high_low_changes = []
+    exp_area_high_normal_changes = []
+    expiration_table = [
+        "| 参加者 | 呼気ピーク Low対Normal | 呼気ピーク High対Low | 呼気面積 Low対Normal | 呼気面積 High対Low | 波形上のパターン |",
+        "|---|---:|---:|---:|---:|---|",
+    ]
     for subject in SUBJECTS:
         normal = by_key[(subject, "Normal")]
         low = by_key[(subject, "Low")]
@@ -908,6 +985,16 @@ def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, st
         ptp_low_normal_changes.append(ptp_ln)
         ptp_high_low_changes.append(ptp_hl)
         ptp_high_normal_changes.append(percent_change(high["median_ptp_per_breath_vs"], normal["median_ptp_per_breath_vs"]))
+        exp_peak_ln = percent_change(low["median_expiratory_depth_v"], normal["median_expiratory_depth_v"])
+        exp_peak_hl = percent_change(high["median_expiratory_depth_v"], low["median_expiratory_depth_v"])
+        exp_area_ln = percent_change(low["median_expiratory_area_vs"], normal["median_expiratory_area_vs"])
+        exp_area_hl = percent_change(high["median_expiratory_area_vs"], low["median_expiratory_area_vs"])
+        exp_peak_low_normal_changes.append(exp_peak_ln)
+        exp_peak_high_low_changes.append(exp_peak_hl)
+        exp_peak_high_normal_changes.append(percent_change(high["median_expiratory_depth_v"], normal["median_expiratory_depth_v"]))
+        exp_area_low_normal_changes.append(exp_area_ln)
+        exp_area_high_low_changes.append(exp_area_hl)
+        exp_area_high_normal_changes.append(percent_change(high["median_expiratory_area_vs"], normal["median_expiratory_area_vs"]))
         if peak_ln > 0 and ptp_ln > 0 and peak_hl < 0 and ptp_hl < 0:
             pattern = "Lowで増加し、Highで低下"
         elif peak_hl < 0 and ptp_hl < 0:
@@ -915,17 +1002,39 @@ def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, st
         else:
             pattern = "想定と逆方向"
         simple_table.append(f"| {subject} | {peak_ln:+.1f}% | {peak_hl:+.1f}% | {ptp_ln:+.1f}% | {ptp_hl:+.1f}% | {pattern} |")
+        if exp_peak_ln > 0 and exp_area_ln > 0 and exp_peak_hl < 0 and exp_area_hl < 0:
+            exp_pattern = "Lowで増加し、Highで低下"
+        elif exp_peak_hl < 0 and exp_area_hl < 0:
+            exp_pattern = "Highで低下"
+        else:
+            exp_pattern = "想定と逆方向"
+        expiration_table.append(
+            f"| {subject} | {exp_peak_ln:+.1f}% | {exp_peak_hl:+.1f}% | "
+            f"{exp_area_ln:+.1f}% | {exp_area_hl:+.1f}% | {exp_pattern} |"
+        )
     high_low_ptp_rate_changes = [
         percent_change(by_key[(s, "High")]["ptp_per_s_v"], by_key[(s, "Low")]["ptp_per_s_v"])
         for s in SUBJECTS
     ]
     high_period_longer = sum(by_key[(s, "High")]["median_period_s"] > by_key[(s, "Low")]["median_period_s"] for s in SUBJECTS)
+    bidirectional_low_normal_increase = sum(
+        all(by_key[(s, "Low")][metric] > by_key[(s, "Normal")][metric] for metric in [
+            "median_peak_v", "median_ptp_per_breath_vs", "median_expiratory_depth_v", "median_expiratory_area_vs"
+        ])
+        for s in SUBJECTS
+    )
+    bidirectional_high_low_decrease = sum(
+        all(by_key[(s, "High")][metric] < by_key[(s, "Low")][metric] for metric in [
+            "median_peak_v", "median_ptp_per_breath_vs", "median_expiratory_depth_v", "median_expiratory_area_vs"
+        ])
+        for s in SUBJECTS
+    )
     lines = [
         "# MC20 波形解析結果",
         "",
         "## 結論",
         "",
-        "主試行のNormal・Low・Highは全5名・15区間で解析可能だった。以下の統計検定はn=5の探索的結果であり、個人軌跡と効果方向を主として解釈する。安静時波形は学会発表の主解析に含めず、別解析とした。",
+        "主試行のNormal・Low・Highは全5名・15区間で解析可能だった。吸気と呼気を対等な主解析対象とし、両相に同じ条件比較・正規化・感度分析を適用した。以下の統計検定はn=5の探索的結果であり、個人軌跡と効果方向を主として解釈する。安静時波形は学会発表の主解析に含めず、別解析とした。",
         "",
         "## まず、統計用語を使わずに言うと",
         "",
@@ -937,10 +1046,16 @@ def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, st
         f"- 1秒当たりPTPもHighでLowより低い参加者が4/5名で、変化率の中央値は `{med(high_low_ptp_rate_changes):.1f}%` だった。",
         f"- 呼吸周期はHighでLowより長くなった人が `{high_period_longer}/5名` だった。Highで呼吸が少し遅くなった傾向はあるが、1呼吸当たりPTP自体も4/5名で下がったため、単に呼吸回数が減っただけでは説明できない。",
         "- ピークとPTPは各参加者で同じ方向に動いており、結果は一方の指標だけに依存していない。",
+        f"- 呼気では、Low→Highで呼気ピーク深さの変化率中央値が `{med(exp_peak_high_low_changes):.1f}%`、1呼吸当たり呼気面積が `{med(exp_area_high_low_changes):.1f}%` だった。",
+        f"- 吸気ピーク・吸気PTP・呼気ピーク・呼気面積の4指標がすべて同じ想定方向だったのは、Normal→Lowで `{bidirectional_low_normal_increase}/5名`、Low→Highで `{bidirectional_high_low_decrease}/5名` だった。吸気と呼気を合算すると相殺が起こり得るため、統計値は別々に示し、Normal比の比較図で同時に読む。",
         "",
         "正の値は増加、負の値は低下を表す。",
         "",
         *simple_table,
+        "",
+        "### 呼気側",
+        "",
+        *expiration_table,
         "",
         "## 確定した解析仕様",
         "",
@@ -948,7 +1063,8 @@ def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, st
         "- 口腔内陰圧に対応する生電圧低下側を反転し、吸気正方向とした。",
         f"- 2次Butterworthローパスを前後方向に適用し、主解析は `{PRIMARY_CUTOFF_HZ:.1f} Hz`、感度分析は `{SENSITIVITY_CUTOFF_HZ:.1f} Hz` とした。",
         f"- ピーク間最小距離は `{MIN_PEAK_DISTANCE_S:.1f} s`。prominenceは各区間の高周波残差のrobust SDの4倍（下限1.5 mV）とした。",
-        "- 各ピークの前後ピークとの中点で1呼吸を区切り、正の吸気波形を積分した1呼吸当たりPTP中央値を主要努力指標とした。",
+        "- 各吸気ピークの前後ピークとの中点で1呼吸を区切り、正の吸気波形を積分した1呼吸当たり吸気PTPと、負の呼気波形の絶対値を積分した1呼吸当たり呼気面積を求めた。",
+        "- 呼気ピーク深さは、吸気正方向波形の負側にある谷の絶対値とした。吸気と呼気の振幅・面積は別指標として同じ統計手順で解析した。",
         "",
         "## データ品質",
         "",
@@ -974,7 +1090,7 @@ def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, st
         stat = friedman_map[(metric, "Friedman exact")]
         lines.append(f"| {labels[metric]} | {' | '.join(cells)} | {stat['statistic']:.3f} | {stat['p_value']:.4f} | {stat['effect_size']:.3f} |")
     lines += ["", "## 仮説方向の個人内変化", ""]
-    for metric in ["median_peak_v", "median_ptp_per_breath_vs"]:
+    for metric in ["median_peak_v", "median_ptp_per_breath_vs", "median_expiratory_depth_v", "median_expiratory_area_vs"]:
         low_gt_normal = sum(by_key[(s,"Low")][metric] > by_key[(s,"Normal")][metric] for s in SUBJECTS)
         high_lt_low = sum(by_key[(s,"High")][metric] < by_key[(s,"Low")][metric] for s in SUBJECTS)
         high_lt_normal = sum(by_key[(s,"High")][metric] < by_key[(s,"Normal")][metric] for s in SUBJECTS)
@@ -983,9 +1099,14 @@ def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, st
     ptp_diff = med([change_by_subject[s]["median_ptp_per_breath_vs_high_minus_low"] for s in SUBJECTS])
     peak_w = next(r for r in stats_rows if r["metric"] == "median_peak_v" and r["comparison"] == "High-Low")
     ptp_w = next(r for r in stats_rows if r["metric"] == "median_ptp_per_breath_vs" and r["comparison"] == "High-Low")
+    exp_peak_diff = med([change_by_subject[s]["median_expiratory_depth_v_high_minus_low"] for s in SUBJECTS])
+    exp_area_diff = med([change_by_subject[s]["median_expiratory_area_vs_high_minus_low"] for s in SUBJECTS])
+    exp_peak_w = next(r for r in stats_rows if r["metric"] == "median_expiratory_depth_v" and r["comparison"] == "High-Low")
+    exp_area_w = next(r for r in stats_rows if r["metric"] == "median_expiratory_area_vs" and r["comparison"] == "High-Low")
     lines += [
         "",
         f"High−Lowの参加者内差の中央値は、吸気ピーク `{peak_diff:.4f} V`、1呼吸当たりPTP `{ptp_diff:.4f} V·s` だった。Wilcoxon exact pはそれぞれ `{peak_w['p_value']:.4f}`（rank-biserial `{peak_w['effect_size']:.3f}`）、`{ptp_w['p_value']:.4f}`（rank-biserial `{ptp_w['effect_size']:.3f}`）で、有意ではない。PTPの群別中央値はHighの方がLowより大きいが、対応差では4/5名がHigh < Lowであり、sub04の逆方向変化と個人差の影響を受けている。",
+        f"呼気側のHigh−Low差の中央値は、呼気ピーク深さ `{exp_peak_diff:.4f} V`、1呼吸当たり呼気面積 `{exp_area_diff:.4f} V·s` だった。Wilcoxon exact pはそれぞれ `{exp_peak_w['p_value']:.4f}`（rank-biserial `{exp_peak_w['effect_size']:.3f}`）、`{exp_area_w['p_value']:.4f}`（rank-biserial `{exp_area_w['effect_size']:.3f}`）だった。",
         "",
         "個人差が大きいため、群中央値だけではなく個人線図を併記する。Wilcoxonのexact pとHolm補正値は `../statistics/statistical_tests.csv` に保存したが、n=5では全員同方向でも両側pの最小値は0.0625であり、有意差の有無を主結論にしない。",
         "",
@@ -995,7 +1116,7 @@ def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, st
         "",
         "## 感度分析",
         "",
-        "0.5 Hzローパス、および全条件を共通38秒に揃えた再解析でも、吸気ピークと1呼吸当たりPTPはともにLow > Normalが3/5名、High < Lowが4/5名で、Friedman Q=1.600、exact p=0.5216、W=0.160だった。主要な方向性はフィルタ設定やsub05 Normalの短さでは変わらなかった。詳細は `../statistics/sensitivity_metrics.csv` と `../statistics/sensitivity_statistics.csv` に保存した。",
+        "0.5 Hzローパス、および全条件を共通38秒に揃えた再解析を、吸気ピーク・吸気PTP・呼気ピーク深さ・呼気面積・呼吸周期のすべてに適用した。各条件の方向一致数とFriedman検定結果は `../statistics/sensitivity_statistics.csv`、再計算値は `../statistics/sensitivity_metrics.csv` に保存した。",
         "",
         "## 解析前提として残る注意点",
         "",
@@ -1007,9 +1128,11 @@ def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, st
         "## 成果物",
         "",
         "- `phase_metadata.csv`: フェーズ抽出と実ゲイン",
-        "- `objective_metrics.csv`: 主解析値、Normal正規化、安静時正規化",
-        "- `breath_metrics.csv`: 1呼吸ごとのピーク・周期・PTP",
-        "- `figures/`: 主波形の個人軌跡",
+        "- `objective_metrics.csv`: 吸気・呼気の主解析値、Normal正規化、安静時正規化",
+        "- `breath_metrics.csv`: 1呼吸ごとの吸気・呼気ピーク、周期、吸気PTP、呼気面積",
+        "- `inspiration/figures/`: 吸気だけの実測値・Normal比（PNG・SVG）",
+        "- `expiration/figures/`: 呼気だけの実測値・Normal比（PNG・SVG）",
+        "- `figures/group_bidirectional_normalized_metrics.*`: 吸気・呼気を同時に見る補助図",
         "- `../statistics/`: 記述統計、検定、感度分析、変化量",
         "- `../rest/`: 安静時解析",
         "- `../sensor_device/`: センサ性能解析",
@@ -1024,7 +1147,8 @@ def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, st
 
 def main():
     for directory in [WAVEFORM_OUT, STATISTICS_OUT, SENSOR_OUT, REST_OUT, QC_OUT,
-                      WAVEFORM_FIG, SENSOR_FIG, REST_FIG, QC_FIG]:
+                      WAVEFORM_FIG, INSPIRATION_FIG, EXPIRATION_FIG,
+                      SENSOR_FIG, REST_FIG, QC_FIG]:
         directory.mkdir(parents=True, exist_ok=True)
     main_rows = {}
     load_info = {}
@@ -1118,7 +1242,12 @@ def main():
                 sr = analyze_segment(rows, phase["start_s"], min(window, phase["available_s"]), baseline_v, cutoff)
                 sensitivity.append({
                     "subject_id": subject, "condition": phase["condition"], "variant": variant,
-                    **{k: sr[k] for k in ["duration_s", "cutoff_hz", "n_peaks", "median_peak_v", "median_period_s", "total_ptp_vs", "ptp_per_s_v", "median_ptp_per_breath_vs"]},
+                    **{k: sr[k] for k in [
+                        "duration_s", "cutoff_hz", "n_peaks", "n_expiratory_troughs",
+                        "median_peak_v", "median_expiratory_depth_v", "median_period_s",
+                        "total_ptp_vs", "ptp_per_s_v", "median_ptp_per_breath_vs",
+                        "total_expiratory_area_vs", "expiratory_area_per_s_v", "median_expiratory_area_vs",
+                    ]},
                 })
         svg_line_plot(QC_FIG / f"main_qc_{subject}.svg", subject, phase_plot_data[subject])
 
@@ -1172,7 +1301,15 @@ def main():
 
     # Normalおよび安静時による被験者内正規化。
     obj_by_key = {(r["subject_id"], r["condition"]): r for r in objective}
-    norm_metrics = ["median_peak_v", "median_ptp_per_breath_vs", "ptp_per_s_v", "median_period_s"]
+    norm_metrics = [
+        "median_peak_v",
+        "median_ptp_per_breath_vs",
+        "ptp_per_s_v",
+        "median_expiratory_depth_v",
+        "median_expiratory_area_vs",
+        "expiratory_area_per_s_v",
+        "median_period_s",
+    ]
     for row in objective:
         normal = obj_by_key[(row["subject_id"], "Normal")]
         rest = rest_by_subject[row["subject_id"]]
@@ -1240,7 +1377,13 @@ def main():
     sensitivity_stats = []
     sensitivity_by_key = {(r["variant"], r["subject_id"], r["condition"]): r for r in sensitivity}
     for variant in sorted({r["variant"] for r in sensitivity}):
-        for metric in ["median_peak_v", "median_ptp_per_breath_vs", "median_period_s"]:
+        for metric in [
+            "median_peak_v",
+            "median_ptp_per_breath_vs",
+            "median_expiratory_depth_v",
+            "median_expiratory_area_vs",
+            "median_period_s",
+        ]:
             matrix = [[sensitivity_by_key[(variant, subject, condition)][metric] for condition in CONDITIONS] for subject in SUBJECTS]
             q, p, w, permutations = exact_friedman(matrix)
             low_gt_normal = sum(sensitivity_by_key[(variant, s, "Low")][metric] > sensitivity_by_key[(variant, s, "Normal")][metric] for s in SUBJECTS)
@@ -1252,13 +1395,13 @@ def main():
             })
 
     phase_fields = ["subject_id","source_file","condition","order","start_s","end_s","available_s","gain_median","gain_min","gain_max","analysis_start_s","analysis_end_s","analysis_duration_s","target_window_s","full_40s_available"]
-    metric_fields = ["subject_id","condition","source_file","gain_median","gain_min","gain_max","start_s","end_s","duration_s","n_samples","fs_hz","cutoff_hz","baseline_v","polarity","noise_sigma_v","prominence_threshold_v","height_threshold_v","n_peaks","n_periods","n_complete_breaths","median_peak_v","mean_peak_v","median_period_s","mean_period_s","total_ptp_vs","ptp_per_s_v","median_ptp_per_breath_vs","mean_ptp_per_breath_vs","raw_min_v","raw_max_v","saturation_count","max_gap_s","gap_count_gt_3x","accepted_main"] + [f"{m}_ratio_normal" for m in norm_metrics] + [f"{m}_ratio_rest" for m in norm_metrics]
-    rest_fields = ["subject_id","source_file","start_s","end_s","duration_s","n_samples","fs_hz","cutoff_hz","baseline_v","polarity","noise_sigma_v","prominence_threshold_v","height_threshold_v","n_peaks","n_periods","n_complete_breaths","median_peak_v","mean_peak_v","median_period_s","mean_period_s","total_ptp_vs","ptp_per_s_v","median_ptp_per_breath_vs","mean_ptp_per_breath_vs","raw_min_v","raw_max_v","saturation_count","max_gap_s","gap_count_gt_3x","accepted_rest_normalization"]
+    metric_fields = ["subject_id","condition","source_file","gain_median","gain_min","gain_max","start_s","end_s","duration_s","n_samples","fs_hz","cutoff_hz","baseline_v","polarity","noise_sigma_v","prominence_threshold_v","height_threshold_v","expiratory_prominence_threshold_v","expiratory_height_threshold_v","n_peaks","n_expiratory_troughs","n_periods","n_complete_breaths","median_peak_v","mean_peak_v","median_expiratory_depth_v","mean_expiratory_depth_v","median_period_s","mean_period_s","total_ptp_vs","ptp_per_s_v","median_ptp_per_breath_vs","mean_ptp_per_breath_vs","total_expiratory_area_vs","expiratory_area_per_s_v","median_expiratory_area_vs","mean_expiratory_area_vs","raw_min_v","raw_max_v","saturation_count","max_gap_s","gap_count_gt_3x","accepted_main"] + [f"{m}_ratio_normal" for m in norm_metrics] + [f"{m}_ratio_rest" for m in norm_metrics]
+    rest_fields = ["subject_id","source_file","start_s","end_s","duration_s","n_samples","fs_hz","cutoff_hz","baseline_v","polarity","noise_sigma_v","prominence_threshold_v","height_threshold_v","expiratory_prominence_threshold_v","expiratory_height_threshold_v","n_peaks","n_expiratory_troughs","n_periods","n_complete_breaths","median_peak_v","mean_peak_v","median_expiratory_depth_v","mean_expiratory_depth_v","median_period_s","mean_period_s","total_ptp_vs","ptp_per_s_v","median_ptp_per_breath_vs","mean_ptp_per_breath_vs","total_expiratory_area_vs","expiratory_area_per_s_v","median_expiratory_area_vs","mean_expiratory_area_vs","raw_min_v","raw_max_v","saturation_count","max_gap_s","gap_count_gt_3x","accepted_rest_normalization"]
     breath_fields = ["subject_id","condition","breath_index","peak_time_rel_s","peak_time_abs_s","peak_height_v","peak_height_kpa_nominal","prominence_v","expiratory_trough_time_rel_s","expiratory_trough_time_abs_s","expiratory_depth_v","expiratory_depth_kpa_nominal","expiratory_prominence_v","cycle_start_rel_s","cycle_end_rel_s","period_s","ptp_per_breath_vs","ptp_per_breath_kpas_nominal","expiratory_area_vs","expiratory_area_kpas_nominal","paired_bidirectional"]
     sensor_fields = ["subject_id","condition","source_file","start_s","end_s","duration_s","n_samples","fs_hz","baseline_v","noise_sigma_v","n_peaks","n_expiratory_troughs","n_pairable_cycles","n_paired_cycles","bidirectional_pairing_rate","bidirectional_detected","median_peak_v","median_inspiratory_peak_kpa_nominal","median_expiratory_depth_v","median_expiratory_depth_kpa_nominal","median_inspiratory_ptp_kpas_nominal","median_expiratory_area_kpas_nominal","inspiration_peak_snr","expiration_trough_snr","inspiration_peak_cv","expiration_trough_cv","respiratory_period_cv","center_start_v","center_end_v","estimated_center_drift_v","estimated_center_drift_abs_mv","raw_min_v","raw_max_v","raw_span_v","lower_headroom_v","upper_headroom_v","minimum_headroom_v","used_sensor_output_span_pct","saturation_low_count","saturation_high_count","saturation_count","max_gap_s","gap_count_gt_3x"]
     qc_fields = ["subject_id","recording_type","condition","source_file","total_rows","valid_rows","invalid_rows","fs_hz","median_dt_s","max_gap_s","gap_count_gt_3x","nonpositive_time_steps","phase_rise_count","analysis_duration_s","n_peaks","n_complete_breaths","noise_sigma_v","saturation_count","accepted_main","accepted_rest_normalization","qc_note"]
     stats_fields = ["metric","test","comparison","n","statistic","p_value","p_holm","effect_name","effect_size","n_positive","n_negative","permutations"]
-    sensitivity_fields = ["subject_id","condition","variant","duration_s","cutoff_hz","n_peaks","median_peak_v","median_period_s","total_ptp_vs","ptp_per_s_v","median_ptp_per_breath_vs"]
+    sensitivity_fields = ["subject_id","condition","variant","duration_s","cutoff_hz","n_peaks","n_expiratory_troughs","median_peak_v","median_expiratory_depth_v","median_period_s","total_ptp_vs","ptp_per_s_v","median_ptp_per_breath_vs","total_expiratory_area_vs","expiratory_area_per_s_v","median_expiratory_area_vs"]
     sensitivity_stats_fields = ["variant","metric","n","friedman_q","exact_p","kendall_w","permutations","n_low_gt_normal","n_high_lt_low"]
     rest_meta_fields = ["subject_id","source_file","rest_start_s","rest_end_s","analysis_duration_s","selection_reason","longest_positive_gain_run_s","continuous_60s_marker","accepted_rest_normalization"]
     group_fields = ["metric","condition","n","median","q1","q3","min","max","mean"]
@@ -1279,6 +1422,13 @@ def main():
     write_csv(STATISTICS_OUT / "change_scores.csv", change_rows, change_fields)
     svg_group_plot(WAVEFORM_FIG / "group_primary_metrics.svg", objective)
     svg_group_plot(WAVEFORM_FIG / "group_normalized_metrics.svg", objective, normalized=True)
+    svg_group_plot(WAVEFORM_FIG / "group_expiratory_metrics.svg", objective, direction="expiration")
+    svg_group_plot(WAVEFORM_FIG / "group_expiratory_normalized_metrics.svg", objective, normalized=True, direction="expiration")
+    svg_bidirectional_normalized_plot(WAVEFORM_FIG / "group_bidirectional_normalized_metrics.svg", objective)
+    svg_group_plot(INSPIRATION_FIG / "inspiratory_individual_metrics.svg", objective)
+    svg_group_plot(INSPIRATION_FIG / "inspiratory_normalized_metrics.svg", objective, normalized=True)
+    svg_group_plot(EXPIRATION_FIG / "expiratory_individual_metrics.svg", objective, direction="expiration")
+    svg_group_plot(EXPIRATION_FIG / "expiratory_normalized_metrics.svg", objective, normalized=True, direction="expiration")
     build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, stats_rows, qc_rows, change_rows, sensitivity_stats, sensor_rows)
     build_sensor_device_report(baseline_v, sensor_rows, representative_row)
 

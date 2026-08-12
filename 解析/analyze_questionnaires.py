@@ -37,6 +37,7 @@ from figure_style import (
     marker_svg,
     render_individual_trajectories,
     svg_start,
+    svg_to_png,
 )
 
 HERE = Path(__file__).resolve().parent
@@ -277,6 +278,7 @@ def svg_relationships(path, panels, subjects):
         parts.append(f'<text transform="translate({x0+19} {(plot_top+plot_bottom)/2:.1f}) rotate(-90)" text-anchor="middle" font-size="{AXIS_TITLE_SIZE}" fill="{INK}">{html.escape(panel["ylabel"])}</text>')
     parts.append('</svg>')
     path.write_text("\n".join(parts), encoding="utf-8")
+    svg_to_png(path)
 
 
 def main():

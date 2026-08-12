@@ -5,9 +5,17 @@ from __future__ import annotations
 
 import html
 import math
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
 
 
 FONT_FAMILY = "Arial, 'Yu Gothic', 'Meiryo', sans-serif"
+# ポスターは遠くから読まれるため、細字を使わず全体を太字で統一する。
+FONT_WEIGHT = "bold"
 INK = "#222222"
 MUTED = "#555555"
 BORDER = "#9A9A9A"
@@ -36,11 +44,69 @@ def svg_start(width, height, title, description):
     """編集可能なテキストとアクセシビリティ情報を持つSVG先頭部。"""
     return [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
-        f'viewBox="0 0 {width} {height}" font-family="{FONT_FAMILY}">',
+        f'viewBox="0 0 {width} {height}" font-family="{FONT_FAMILY}" font-weight="{FONT_WEIGHT}">',
         f'<title>{html.escape(title)}</title>',
         f'<desc>{html.escape(description)}</desc>',
         '<rect width="100%" height="100%" fill="white"/>',
     ]
+
+
+PNG_SCALE = 3.0  # A0ポスター貼付を想定した拡大率。1200pxのSVGが3600pxになる。
+
+_CHROME_CANDIDATES = (
+    os.environ.get("CHROME_PATH"),
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "google-chrome",
+    "chromium",
+)
+_SVG_SIZE = re.compile(r'<svg\b[^>]*?\bwidth="([\d.]+)"[^>]*?\bheight="([\d.]+)"')
+
+
+def _chrome_path():
+    for candidate in _CHROME_CANDIDATES:
+        if not candidate:
+            continue
+        if os.path.isfile(candidate):
+            return candidate
+        resolved = shutil.which(candidate)
+        if resolved:
+            return resolved
+    raise RuntimeError("Chromeが見つからない。環境変数 CHROME_PATH で実行ファイルを指定する。")
+
+
+def svg_to_png(svg_path, scale=PNG_SCALE):
+    """SVGを唯一の定義元として、宣言サイズちょうどのPNGを書き出す。
+
+    ウィンドウサイズをSVGのwidth/heightに一致させるのが要点。固定サイズで撮ると
+    小さいSVGでは下部に余白が残り、大きいSVGでは下端が切れる。
+    """
+    svg_path = Path(svg_path)
+    match = _SVG_SIZE.search(svg_path.read_text(encoding="utf-8")[:600])
+    if not match:
+        raise ValueError(f"SVGのwidth/heightを読み取れない: {svg_path}")
+    width, height = round(float(match.group(1))), round(float(match.group(2)))
+    png_path = svg_path.with_suffix(".png")
+    with tempfile.TemporaryDirectory(prefix="mc20-chrome-", ignore_cleanup_errors=True) as profile:
+        subprocess.run(
+            [
+                _chrome_path(),
+                "--headless=new",
+                "--disable-gpu",
+                "--no-sandbox",
+                "--hide-scrollbars",
+                "--default-background-color=FFFFFFFF",
+                f"--force-device-scale-factor={scale}",
+                f"--window-size={width},{height}",
+                f"--screenshot={png_path.resolve()}",
+                f"--user-data-dir={profile}",
+                svg_path.resolve().as_uri(),
+            ],
+            check=True,
+            capture_output=True,
+        )
+    return png_path
 
 
 def marker_svg(shape, x, y, color, size=4.5, stroke_width=1.5):
@@ -158,3 +224,4 @@ def render_individual_trajectories(path, subjects, conditions, panels, figure_ti
 
     parts.append('</svg>')
     path.write_text("\n".join(parts), encoding="utf-8")
+    svg_to_png(path)
