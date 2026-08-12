@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>MC20 ポスター neo (A0縦)</title>
+<style>
+:root{
+  --ou:#323E9D; --ou-dp:#252E76; --oecu:#17852D; --orange:#FF9901;
+  --red:#C00000; --ok:var(--oecu); --grey:#5C6670; --line:#C7CFD6;
+  --pagebg:#F2F3F4;
+  --cN:#4D4D4D; --cL:#0072B2; --cH:#D55E00; --insp:#D55E00; --expi:#0072B2;
+  --s:0.30;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:"Yu Gothic","YuGothic","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;font-weight:600;background:#4A5560;}
+
+.toolbar{position:fixed;top:0;left:0;right:0;z-index:100;background:#242C34;color:#fff;padding:8px 14px;
+  display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.4);}
+.toolbar strong{margin-right:6px;letter-spacing:.04em;}
+.toolbar button{font:inherit;background:#3C4753;color:#fff;border:1px solid #56626F;border-radius:4px;padding:4px 10px;cursor:pointer;}
+.toolbar button:hover{background:#4E5B69;} .toolbar button.on{background:#2E7D32;border-color:#2E7D32;}
+.toolbar .sep{width:1px;height:20px;background:#56626F;margin:0 4px;}
+.toolbar .note{opacity:.7;margin-left:auto;font-size:12px;}
+
+.stage{margin:56px auto 40px;}
+.page{width:841mm;height:1189mm;background:var(--pagebg);transform:scale(var(--s));transform-origin:top left;
+  padding:15mm;display:flex;flex-direction:column;box-shadow:0 0 40px rgba(0,0,0,.5);overflow:hidden;}
+
+/* header */
+.header{height:110mm;background:var(--ou);color:#fff;padding:5mm 10mm;display:flex;flex-direction:column;justify-content:center;border-radius:3mm;}
+.header h1{font-size:66pt;line-height:1.12;text-align:center;font-weight:700;}
+.entitle{font-size:23pt;margin-top:2mm;text-align:center;line-height:1.18;opacity:.95;padding-top:1.6mm;border-top:.4mm solid rgba(255,255,255,.45);}
+.authors{font-size:21pt;margin-top:2.4mm;text-align:center;font-weight:700;line-height:1.26;}
+.enauth{font-size:16pt;margin-top:1mm;text-align:center;line-height:1.26;opacity:.95;}
+.affil{font-size:14pt;margin-top:1.6mm;text-align:center;opacity:.92;line-height:1.32;font-weight:500;}
+.chk{background:#FFD400;color:#5A3B00;font-size:11pt;font-weight:700;padding:.3mm 1.6mm;border-radius:1mm;margin-left:2mm;}
+body.nodummy .chk{display:none;}
+
+/* 3col */
+.body{margin-top:8mm;display:grid;grid-template-columns:220mm 350mm 220mm;column-gap:10mm;}
+.col{display:grid;row-gap:8mm;}
+.col.l{grid-template-rows:320mm 250mm 319mm;}
+.col.c{grid-template-rows:150mm 380mm 359mm;}
+.col.r{grid-template-rows:340mm 320mm 229mm;}
+
+/* takeaway */
+.take{background:#fff;border:1.8mm solid var(--oecu);border-radius:4mm;display:flex;align-items:center;justify-content:center;
+  text-align:center;padding:6mm 8mm;}
+.take p{font-size:50pt;line-height:1.28;font-weight:700;color:#123D1C;}
+.take .hl{color:var(--oecu);}
+
+/* card */
+.card{background:#fff;border:.5mm solid var(--line);border-radius:3mm;display:flex;flex-direction:column;overflow:hidden;}
+.card > h2{background:var(--oecu);color:#fff;font-size:30pt;font-weight:700;padding:2.4mm 5mm;display:flex;align-items:center;gap:3.5mm;line-height:1.15;}
+.card.big > h2{background:var(--ou);}
+.num{display:inline-flex;align-items:center;justify-content:center;width:11mm;height:11mm;border-radius:50%;background:#fff;color:var(--oecu);font-size:22pt;font-weight:700;flex:none;}
+.card.big .num{color:var(--ou);}
+.in{padding:6mm;flex:1;min-height:0;display:flex;flex-direction:column;gap:4mm;padding-bottom:5mm;}
+
+ul{list-style:none;}
+li{font-size:26pt;line-height:1.38;padding-left:6.5mm;position:relative;}
+.col.c li{font-size:28pt;}
+li::before{content:"";position:absolute;left:0;top:4.4mm;width:3.2mm;height:3.2mm;background:var(--ou);border-radius:50%;}
+li.q::before{background:var(--red);}
+.b{font-weight:700;} .rd{color:var(--red);font-weight:700;} .gr{color:var(--ok);font-weight:700;}
+.cap{font-size:22pt;color:var(--grey);line-height:1.24;}
+.cap .en{color:#3C4753;font-weight:700;font-style:italic;}
+.goal{border:.9mm solid var(--red);border-radius:2mm;background:#FEF4F4;padding:3mm 4mm;font-size:26pt;line-height:1.3;font-weight:700;color:#7A1010;}
+
+/* ④ 3行構成 */
+.rows{display:flex;flex-direction:column;gap:4mm;flex:1;min-height:0;}
+.row{display:flex;gap:4mm;flex:1;min-height:0;}
+.row .ph{flex:0 0 118mm;display:flex;flex-direction:column;gap:2mm;min-width:0;}
+.row .ph .tag{background:var(--ou);color:#fff;font-size:22pt;font-weight:700;text-align:center;padding:1.8mm 1mm;border-radius:2mm;}
+.row .body2{flex:1;min-width:0;display:flex;flex-direction:column;gap:2.4mm;justify-content:center;}
+.bad{background:#FDECEC;border:.6mm solid var(--red);color:var(--red);font-size:24pt;font-weight:700;padding:2.2mm 4mm;border-radius:2mm;line-height:1.2;}
+.good{background:#EDF7ED;border:.6mm solid var(--ok);color:var(--ok);font-size:24pt;font-weight:700;padding:2.2mm 4mm;border-radius:2mm;line-height:1.2;}
+.arw{color:var(--ok);font-size:22pt;line-height:1;padding-left:3mm;}
+.how{font-size:21pt;color:#3C4753;line-height:1.28;}
+
+.photo{background:repeating-linear-gradient(45deg,#EDF1F5 0 5mm,#E4EAF0 5mm 10mm);border:.5mm dashed #A9B6C2;border-radius:2mm;
+  display:flex;align-items:center;justify-content:center;text-align:center;color:#7C8A97;font-size:20pt;font-weight:700;line-height:1.25;padding:2mm;height:100%;}
+
+svg{display:block;width:100%;height:auto;}
+img.fig{display:block;width:100%;height:100%;object-fit:contain;}
+.figbox{flex:1;min-height:0;}
+.imgbox{width:100%;flex:0 0 auto;}
+.imgbox img{display:block;width:100%;height:auto;}
+.svgbox{width:100%;flex:0 0 auto;}
+
+/* 設計の要点 */
+.pt{display:flex;gap:3mm;}
+.pt .n{flex:none;width:10mm;height:10mm;border-radius:2mm;background:var(--ou);color:#fff;font-size:20pt;font-weight:700;display:flex;align-items:center;justify-content:center;}
+.pt .t{font-size:23pt;line-height:1.3;}
+.pt .t b{color:var(--ou-dp);}
+
+/* 数値表 */
+.stab{width:100%;border-collapse:collapse;border:.7mm solid var(--ou);background:#F4F6FB;}
+.stab td{font-size:22pt;padding:2mm 3mm;border-bottom:.3mm solid #CCD5E8;line-height:1.2;}
+.stab tr:last-child td{border-bottom:none;}
+.stab td.k{color:#3C4753;white-space:nowrap;}
+.stab td.v{font-weight:700;color:var(--ou-dp);text-align:right;}
+.stab tr.hi td{background:#EDF7ED;} .stab tr.hi td.v{color:var(--oecu);font-size:26pt;}
+
+/* 結果 */
+.rhero{display:flex;align-items:baseline;gap:3mm;background:#EDF7ED;border:.7mm solid var(--oecu);border-radius:2mm;padding:2.4mm 3.5mm;}
+.rhero .big{font-size:40pt;font-weight:700;color:var(--oecu);line-height:1;}
+.rhero .lb{font-size:21pt;font-weight:700;color:#1F5B22;line-height:1.24;}
+.rnum{font-size:22pt;line-height:1.32;color:#22303B;} .rnum b{color:var(--ou-dp);}
+
+/* まとめ帯 */
+.sum{margin-top:8mm;height:85mm;background:#fff;border:.8mm solid var(--ou);border-radius:3mm;display:flex;flex-direction:column;overflow:hidden;}
+.sum .lead{background:var(--ou);color:#fff;font-size:30pt;font-weight:700;padding:3.4mm 8mm;line-height:1.24;}
+.sum .cols{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;min-height:0;}
+.sum .c{padding:4mm 7mm;border-left:.4mm solid var(--line);}
+.sum .c:first-child{border-left:none;}
+.sum .c h3{font-size:23pt;font-weight:700;margin-bottom:2mm;color:var(--ou-dp);}
+.sum li{font-size:21pt;line-height:1.3;padding-left:5.4mm;margin-bottom:1.6mm;}
+.sum li::before{top:3.2mm;width:2.4mm;height:2.4mm;}
+
+/* footer */
+.footer{margin-top:8mm;flex:1;display:flex;align-items:center;gap:6mm;border-top:.5mm solid var(--line);padding-top:2mm;}
+.footer .txt{flex:1;font-size:15pt;line-height:1.3;color:#3C4753;}
+.logos{display:flex;gap:3mm;align-items:center;}
+.logo{width:33mm;height:12mm;border:.5mm dashed #A9B6C2;border-radius:1.5mm;display:flex;align-items:center;justify-content:center;font-size:11pt;color:#7C8A97;font-weight:700;}
+.qr{width:17mm;height:17mm;border:.5mm dashed #A9B6C2;border-radius:1.5mm;display:flex;align-items:center;justify-content:center;font-size:10pt;color:#7C8A97;font-weight:700;}
+
+body.outline .card,body.outline .take,body.outline .sum,body.outline .header{outline:1.2mm solid rgba(255,0,0,.55);outline-offset:-.6mm;}
+
+html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+@page{size:841mm 1189mm;margin:0;}
+@media print{
+  *,*::before,*::after{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;}
+  body{background:#fff;} .toolbar{display:none;} .stage{margin:0;width:auto !important;height:auto !important;}
+  .page{transform:none;box-shadow:none;}
+}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <strong>MC20 ポスター neo</strong>
+  <span class="sep"></span>ズーム:
+  <button data-z="0.12">12%<span style="opacity:.6"> 3m相当</span></button>
+  <button data-z="0.30" class="on">30%</button>
+  <button data-z="0.50">50%</button>
+  <button data-z="1">100%</button>
+  <span class="sep"></span>
+  <button id="tDummy" class="on">要確認マーク</button>
+  <button id="tOutline">ブロック枠</button>
+  <span class="sep"></span>
+  <button id="btnPrint">A0でPDF出力</button>
+  <span class="note">3段組＋テイクアウェイ1文（#BetterPoster 由来）</span>
+</div>
+
+<div class="stage"><div class="page">
+
+  <div class="header">
+    <h1>仮想空間での呼吸駆動視点上下動体験のための<br>口腔内圧取得デバイスの開発</h1>
+    <div class="entitle">Development of an Intraoral Pressure Measurement Device for Respiration-Driven Vertical Viewpoint Motion in Virtual Reality</div>
+    <div class="authors">金井勇輝<sup>1</sup>, 松居和寛<sup>2,1</sup>, 岡田耕太郎<sup>1</sup>, 明石諒佑<sup>1</sup>, 藤井琉羽<sup>1</sup>, 厚海慶太<sup>3,1</sup>, 森佳樹<sup>1</sup>, 平井宏明<sup>1</sup>, 西川敦<sup>1</sup>, 伊藤健一<sup>4</sup></div>
+    <div class="enauth">Yuki Kanai<sup>1</sup>, ○○ Matsui<sup>2,1</sup>, ○○ Okada<sup>1</sup>, ○○ Akashi<sup>1</sup>, ○○ Fujii<sup>1</sup>, ○○ Atsumi<sup>3,1</sup>, ○○ Mori<sup>1</sup>, ○○ Hirai<sup>1</sup>, ○○ Nishikawa<sup>1</sup>, ○○ Ito<sup>4</sup><span class="chk">ローマ字 要確認</span></div>
+    <div class="affil">1 大阪大学大学院基礎工学研究科 (Osaka University)　2 大阪電気通信大学総合情報学部 (Osaka Electro-Communication University)　3 広島市立大学大学院情報科学研究科 (Hiroshima City University)　4 奈良学園大学保健医療学部 (Naragakuen University)</div>
+  </div>
+
+  <div class="body">
+
+    <!-- ========== 左段：なぜ・どうやったか ========== -->
+    <div class="col l">
+
+      <div class="card">
+        <h2><span class="num">1</span>背景と提案手法</h2>
+        <div class="in">
+          <ul>
+            <li>COPD患者では呼吸に伴う<span class="b">努力感</span>が活動の自己制限やリハビリ継続困難を招く</li>
+            <li><span class="b">Pseudo-haptics</span>：視覚と身体感覚のずれで疑似的な抵抗感を提示する手法。これを<span class="b">呼吸に応用</span>する</li>
+            <li>呼吸に応じてVR視点を上下させ、<span class="b">ゲインで「重い／軽い」を作る</span></li>
+          </ul>
+          <div class="svgbox"><svg id="figSystem" viewBox="0 0 460 300" preserveAspectRatio="xMidYMid meet"></svg></div>
+          <div class="cap">図1　システム全体図　<span class="en">Fig. 1 System overview.</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="num">2</span>先行研究と位置づけ</h2>
+        <div class="in">
+          <ul>
+            <li><span class="b">我々の先行研究[1]（健常者10名）</span>：ゲインを小さくすると努力感が<span class="b">有意に増大</span> → <span class="gr">手法の有効性は確認済み</span></li>
+            <li>しかし<span class="rd">片方向センサ</span>で呼気圧が取れなかった</li>
+          </ul>
+          <div class="goal">目的：センサを双方向化しデバイス全体を再設計し、VRシステム上での動作を実証する</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="num">3</span>体験計測（予備的）</h2>
+        <div class="in">
+          <div class="figbox"><div class="photo">写真<br>実験の様子</div></div>
+          <div class="cap">図2　体験計測の様子（研究室メンバーによる再現）</div>
+          <div class="svgbox"><svg id="figTimeline" viewBox="0 0 460 150" preserveAspectRatio="xMidYMid meet"></svg></div>
+          <ul>
+            <li>健常成人 <span class="b">5名</span>／ゲイン切替は非告知</li>
+            <li class="q"><span class="rd">提示順は固定。n=5 の探索的計測。</span></li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ========== 中央段：何を作り、動いたか ========== -->
+    <div class="col c">
+
+      <div class="take">
+        <p>吸う息と吐く息の<span class="hl">両方</span>を1つのマウスピースで測れるようにし、<br>VRで呼吸を操作するシステムに組み込めた</p>
+      </div>
+
+      <div class="card big">
+        <h2><span class="num">4</span>従来デバイスの3課題 → 3つの対策</h2>
+        <div class="in">
+          <div class="rows">
+            <div class="row">
+              <div class="ph"><div class="tag">① マウスピース</div><div class="figbox"><div class="photo">写真</div></div></div>
+              <div class="body2">
+                <div class="bad">リーク量が安定しない</div>
+                <div class="arw">▼</div>
+                <div class="good">一定リークのT字構造</div>
+                <div class="how">Rc1/4 ねじポートにニップルを装着。<span class="b">貫通内径＝オリフィス径</span>が呼気抵抗を決める</div>
+              </div>
+            </div>
+            <div class="row">
+              <div class="ph"><div class="tag">② 空気圧回路</div><div class="figbox"><div class="photo">写真</div></div></div>
+              <div class="body2">
+                <div class="bad">水滴・埃がセンサへ入る</div>
+                <div class="arw">▼</div>
+                <div class="good">ウォータートラップ＋防塵フィルタ</div>
+                <div class="how">トラップはT字より<span class="b">低い位置</span>。フィルタは<span class="b">各センサポート直前</span>に置く</div>
+              </div>
+            </div>
+            <div class="row">
+              <div class="ph"><div class="tag">③ センサデバイス</div><div class="figbox"><div class="photo">写真</div></div></div>
+              <div class="body2">
+                <div class="bad">吐く息の圧力が測れない</div>
+                <div class="arw">▼</div>
+                <div class="good">吸気・呼気の双方向計測</div>
+                <div class="how"><span class="b">双方向差圧センサ ±2.5 kPa</span>へ変更。2ポート間の差圧として取得</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card big">
+        <h2><span class="num">5</span>設計の要点：なぜこの構造か</h2>
+        <div class="in">
+          <div class="svgbox"><svg id="figCross" viewBox="0 0 700 210" preserveAspectRatio="xMidYMid meet"></svg></div>
+          <div class="cap">図3　T字マウスピースの断面と行き止まり感圧ライン　<span class="en">Fig. 3 Cross-section and the dead-end sensing line.</span></div>
+          <div class="pt"><div class="n">1</div><div class="t"><b>行き止まり感圧ライン</b>：側方分岐からは<b>圧力だけ</b>を取り出す。流れがないので圧力損失が誤差にならず、水分・粒子も運ばれない</div></div>
+          <div class="pt"><div class="n">2</div><div class="t"><b>2ポート対称構成</b>：被験者側と大気開放側を同じ構成にし、気圧・温度変動を<b>コモンモード除去</b></div></div>
+          <div class="pt"><div class="n">3</div><div class="t"><b>交換式リークポート</b>：呼気抵抗はニップルの貫通内径で決まる。差し替えで調整でき<b>本体は作り直さない</b></div></div>
+          <div class="pt"><div class="n">4</div><div class="t"><b>衛生設計</b>：汚染リスクが最も高いマウスピース[3]のうち、口が触れるストローのみ使い捨て</div></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ========== 右段：どう確かめ、何が言えるか ========== -->
+    <div class="col r">
+
+      <div class="card">
+        <h2><span class="num">6</span>双方向計測の実証</h2>
+        <div class="in">
+          <div class="imgbox"><img src="../解析/results/sensor_device/figures/sensor_bidirectional_representative.png" alt="双方向検出波形"></div>
+          <div class="cap">図4　呼吸圧波形の双方向検出　<span class="en">Fig. 4 Bidirectional detection.</span>　吸気▲と呼気◆がゼロ線の上下に検出されている。</div>
+          <table class="stab">
+            <tr><td class="k">双方向ピーク検出</td><td class="v">15 / 15</td></tr>
+            <tr><td class="k">吸気―呼気 対応率</td><td class="v">107 / 107 ＝ 100%</td></tr>
+            <tr><td class="k">ピーク／ノイズ比</td><td class="v">吸気 16.9–／呼気 8.9–</td></tr>
+            <tr class="hi"><td class="k">センサ飽和</td><td class="v">0 サンプル</td></tr>
+          </table>
+          <div class="cap">既知圧力による校正試験は未実施。絶対圧精度・応答時間は未確認。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="num">7</span>結果</h2>
+        <div class="in">
+          <div class="imgbox"><img src="../解析/results/waveform/figures/group_bidirectional_normalized_metrics.png" alt="呼吸圧の個人内変化"></div>
+          <div class="cap">図5　呼吸圧の個人内変化（Normal基準・全5名）　<span class="en">Fig. 5 Within-participant changes.</span></div>
+          <div class="rhero"><span class="big">5<span style="font-size:24pt">/5</span></span><span class="lb">Low→High で<b>呼気ピークが全員低下</b><br>呼気側を測れて初めて見えた</span></div>
+          <div class="rnum">吸気ピーク・吸気PTP・呼気面積も <b>4/5名</b> で低下</div>
+          <div class="rnum"><b>呼吸努力感</b>も 4/5名 で低下（Friedman <b>p=0.0370</b>）</div>
+          <div class="rnum"><b>運動主体感</b>は Low で低下し High で回復する方向（4/5名、p=0.2531 で有意ではない）</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="num">8</span>限界と今後</h2>
+        <div class="in">
+          <ul>
+            <li class="q">n=5 の探索的計測</li>
+            <li class="q">提示順が固定で慣れ・疲労と分離できない</li>
+            <li class="q">既知圧力による校正試験が未実施</li>
+            <li>順序をカウンターバランスし n を拡大</li>
+            <li>COPD患者を対象とした臨床評価へ</li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- まとめ帯 -->
+  <div class="sum">
+    <div class="lead">呼気まで測れるようになったことで、<span style="color:#9BE7AE">Low→High で呼気ピークが5名全員で低下する</span>ことを捉えられた</div>
+    <div class="cols">
+      <div class="c"><h3>作ったもの</h3>
+        <ul><li>双方向 ±2.5 kPa 差圧センサ</li><li>行き止まり感圧ライン・2ポート対称・交換式リークポート</li></ul>
+      </div>
+      <div class="c"><h3>確かめたこと</h3>
+        <ul><li>全15フェーズで双方向波形を取得、飽和0件</li><li>吸気―呼気対応率 100%</li></ul>
+      </div>
+      <div class="c"><h3>次にやること</h3>
+        <ul><li>順序をカウンターバランスし n を拡大</li><li>既知圧力によるベンチ校正</li></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="txt">
+      本研究は「大阪大学基礎工学研究科における人を対象とした研究に関する倫理委員会」の承認（倫理審査番号: R7-14）を得て行った．
+      [1] 金井勇輝ほか. ロボティクス・メカトロニクス講演会2026.　[2] Aymerich C, et al. Front Physiol. 2021.　[3] Rasam SA, et al. Lung India. 2015.
+    </div>
+    <div class="logos">
+      <div class="logo">大阪大学</div><div class="logo">大阪電気通信大学</div>
+      <div class="logo">広島市立大学</div><div class="logo">奈良学園大学</div>
+      <div class="qr">QR</div>
+    </div>
+  </div>
+
+</div></div>
+
+<script>
+const NS="http://www.w3.org/2000/svg";
+const C={ou:"#323E9D",oecu:"#17852D",orange:"#FF9901",red:"#C00000",grey:"#5C6670",line:"#C7CFD6",
+         insp:"#D55E00",expi:"#0072B2",cN:"#4D4D4D",cL:"#0072B2",cH:"#D55E00"};
+const el=(n,a={})=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;};
+const txt=(x,y,s,a={})=>{const t=el("text",Object.assign({x,y,"font-size":11,"font-family":"sans-serif","font-weight":"bold",fill:"#222"},a));t.textContent=s;return t;};
+const S=id=>document.getElementById(id);
+function breath(t){const p=t%1;return p<0.4?Math.sin(p/0.4*Math.PI):-0.75*Math.sin((p-0.4)/0.6*Math.PI);}
+function wave(x0,x1,ymid,amp,cy,seed=1){let d="",r=seed;const N=280,rnd=()=>{r=(r*9301+49297)%233280;return r/233280-0.5;};
+  for(let i=0;i<=N;i++){const u=i/N,x=x0+(x1-x0)*u,v=breath(u*cy)+rnd()*0.05;d+=(i?"L":"M")+x.toFixed(1)+" "+(ymid-v*amp).toFixed(1);}return d;}
+
+/* 図1 システム全体図（縦長・狭い段向けに2段構成） */
+(()=>{const s=S("figSystem");
+  const ar=(x1,y1,x2,y2,col=C.ou)=>{s.appendChild(el("path",{d:`M${x1} ${y1}L${x2} ${y2}`,stroke:col,"stroke-width":4}));
+    const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L;
+    s.appendChild(el("path",{d:`M${x2} ${y2} l${-11*ux+6*uy} ${-11*uy-6*ux} l0 0 l${12*uy} ${-12*ux} z`,fill:col}));};
+  /* HMD */
+  s.appendChild(el("rect",{x:16,y:34,width:74,height:38,rx:9,fill:"#2B2B2B"}));
+  s.appendChild(el("rect",{x:28,y:46,width:22,height:14,rx:3,fill:"#fff"}));
+  s.appendChild(el("rect",{x:56,y:46,width:22,height:14,rx:3,fill:"#fff"}));
+  s.appendChild(txt(53,26,"HMD",{"text-anchor":"middle","font-size":14}));
+  s.appendChild(el("path",{d:"M94 53 h26",stroke:C.ou,"stroke-width":4}));
+  s.appendChild(el("path",{d:"M128 53 l-12 -6 v12z",fill:C.ou}));
+  /* センサ（赤枠） */
+  s.appendChild(el("rect",{x:132,y:18,width:170,height:80,rx:8,fill:"#fff",stroke:C.red,"stroke-width":3.5}));
+  s.appendChild(txt(217,12,"口腔内圧取得デバイス",{"text-anchor":"middle","font-size":13,fill:C.red}));
+  s.appendChild(el("line",{x1:144,y1:60,x2:290,y2:60,stroke:"#999","stroke-dasharray":"5 5"}));
+  s.appendChild(el("path",{d:wave(144,290,60,24,2.4),fill:"none",stroke:C.insp,"stroke-width":2.6}));
+  s.appendChild(txt(217,92,"吸気＋ / 呼気−",{"text-anchor":"middle","font-size":12}));
+  /* 下段：ゲイン→VR */
+  s.appendChild(el("path",{d:"M217 98 v22",stroke:C.ou,"stroke-width":4}));
+  s.appendChild(el("path",{d:"M217 128 l-6 -12 h12z",fill:C.ou}));
+  s.appendChild(el("rect",{x:166,y:130,width:102,height:40,rx:6,fill:"#fff",stroke:C.ou,"stroke-width":2}));
+  s.appendChild(txt(217,155,"ゲイン操作",{"text-anchor":"middle","font-size":14}));
+  s.appendChild(el("path",{d:"M217 170 v22",stroke:C.ou,"stroke-width":4}));
+  s.appendChild(el("path",{d:"M217 200 l-6 -12 h12z",fill:C.ou}));
+  const defs=el("defs"),g=el("linearGradient",{id:"sky2",x1:0,y1:0,x2:0,y2:1});
+  [["0%","#9FD8F2"],["55%","#CFE9C6"],["100%","#7FB06A"]].forEach(([o,c])=>g.appendChild(el("stop",{offset:o,"stop-color":c})));
+  defs.appendChild(g);s.appendChild(defs);
+  s.appendChild(el("rect",{x:40,y:202,width:380,height:88,rx:8,fill:"url(#sky2)",stroke:C.ou,"stroke-width":2}));
+  s.appendChild(txt(230,198,"VR視点",{"text-anchor":"middle","font-size":13,fill:C.ou}));
+  s.appendChild(el("path",{d:"M70 218 l0 56 M70 218 l-9 12 h18z M70 274 l-9 -12 h18z",stroke:C.orange,fill:C.orange,"stroke-width":6}));
+  s.appendChild(el("rect",{x:100,y:222,width:140,height:48,rx:5,fill:"#fff",stroke:C.orange,"stroke-width":2}));
+  s.appendChild(txt(170,241,"高ゲイン",{"text-anchor":"middle","font-size":14,fill:C.orange}));
+  s.appendChild(txt(170,260,"→ 楽",{"text-anchor":"middle","font-size":14,fill:C.orange}));
+  s.appendChild(el("rect",{x:254,y:222,width:150,height:48,rx:5,fill:"#fff",stroke:C.oecu,"stroke-width":2}));
+  s.appendChild(txt(329,241,"低ゲイン",{"text-anchor":"middle","font-size":14,fill:C.oecu}));
+  s.appendChild(txt(329,260,"→ きつい",{"text-anchor":"middle","font-size":14,fill:C.oecu}));
+})();
+
+/* 図3 T字断面（rev.4と同じ・エアフィルタ含む） */
+(()=>{const s=S("figCross");
+  s.appendChild(txt(279,14,"再利用 T字ボディ（PETG）　主気道 φ9.5",{"text-anchor":"middle","font-size":11.5}));
+  s.appendChild(txt(79,14,"使い捨てストロー",{"text-anchor":"middle","font-size":11.5,fill:C.red}));
+  s.appendChild(txt(478,14,"リークポート＝呼気抵抗",{"text-anchor":"middle","font-size":11.5,fill:C.oecu}));
+  s.appendChild(el("rect",{x:128,y:24,width:302,height:56,rx:4,fill:"#EDF1F5",stroke:"#333","stroke-width":2}));
+  s.appendChild(el("rect",{x:30,y:36,width:98,height:32,rx:4,fill:"#fff",stroke:C.red,"stroke-width":2.5}));
+  s.appendChild(txt(14,58,"口",{"text-anchor":"middle","font-size":13}));
+  [0,1].forEach(i=>{const y=41+i*20;
+    s.appendChild(el("path",{d:`M146 ${y} h258`,stroke:C.insp,"stroke-width":3.2}));
+    s.appendChild(el("path",{d:`M414 ${y} l-13 -6 v12z`,fill:C.insp}));});
+  s.appendChild(txt(279,94,"気流の本流",{"text-anchor":"middle","font-size":11.5,fill:C.insp}));
+  s.appendChild(el("rect",{x:430,y:30,width:96,height:44,rx:3,fill:"#DCE3EA",stroke:"#333","stroke-width":2}));
+  s.appendChild(txt(478,47,"Rc1/4",{"text-anchor":"middle","font-size":11.5}));
+  s.appendChild(txt(478,63,"SUSニップル",{"text-anchor":"middle","font-size":11}));
+  s.appendChild(el("path",{d:"M526 52 h58",stroke:C.insp,"stroke-width":3.2}));
+  s.appendChild(el("path",{d:"M592 52 l-13 -6 v12z",fill:C.insp}));
+  s.appendChild(txt(602,56,"大気",{"font-size":12}));
+  s.appendChild(txt(478,94,"貫通内径＝オリフィス径",{"text-anchor":"middle","font-size":11,fill:C.oecu}));
+  s.appendChild(el("rect",{x:212,y:80,width:26,height:22,fill:"#EDF1F5",stroke:"#333","stroke-width":2}));
+  s.appendChild(txt(200,96,"感圧穴 φ3.5",{"text-anchor":"end","font-size":11,fill:C.expi}));
+  s.appendChild(el("path",{d:"M225 102 v20",stroke:C.expi,"stroke-width":4.5}));
+  s.appendChild(el("circle",{cx:225,cy:112,r:10,fill:"#fff",stroke:C.expi,"stroke-width":2.5}));
+  s.appendChild(el("path",{d:"M218.5 105.5 l13 13",stroke:C.expi,"stroke-width":2.5}));
+  s.appendChild(txt(242,109,"空気は流れない（圧力のみ伝わる）",{"font-size":11.5,fill:C.expi}));
+  s.appendChild(txt(242,124,"→ 圧力損失が誤差にならない／水分・粒子が入らない",{"font-size":11,fill:C.expi}));
+  const box=(x,w,lab,col)=>{s.appendChild(el("rect",{x,y:140,width:w,height:36,rx:4,fill:"#fff",stroke:col,"stroke-width":2}));
+    s.appendChild(txt(x+w/2,163,lab,{"text-anchor":"middle","font-size":11.5}));};
+  const pipe=(x1,x2)=>{s.appendChild(el("path",{d:`M${x1} 158 h${x2-x1-8}`,stroke:C.expi,"stroke-width":4}));
+    s.appendChild(el("path",{d:`M${x2} 158 l-11 -5 v10z`,fill:C.expi}));};
+  s.appendChild(el("path",{d:"M225 122 v18",stroke:C.expi,"stroke-width":4.5}));
+  box(160,136,"ウォータートラップ",C.ou); pipe(296,336);
+  box(336,104,"エアフィルタ",C.ou); pipe(440,480);
+  s.appendChild(el("rect",{x:480,y:140,width:110,height:36,rx:4,fill:"#F3F5FB",stroke:C.red,"stroke-width":2.5}));
+  s.appendChild(txt(535,163,"差圧センサ",{"text-anchor":"middle","font-size":11.5,fill:C.red}));
+  s.appendChild(el("path",{d:"M128 128 L128 176",stroke:C.grey,"stroke-width":1,"stroke-dasharray":"4 4"}));
+  s.appendChild(txt(16,198,"ウォータートラップはT字ボディより低い位置に置き、重力で凝縮水を落とす",{"font-size":11,fill:C.grey}));
+})();
+
+/* 図2 プロトコル（狭い段向け） */
+(()=>{const s=S("figTimeline");
+  const segs=[["装着・練習","",10,86,"#DDE3E9","#333"],
+              ["基準 30s","Normal K=500",104,110,"#CFCFCF","#222"],
+              ["負荷 30s","Low K=200",224,110,"#9EC6E4","#0A4A72"],
+              ["解放 30s","High K=800",344,110,"#F3BC8E","#7A3708"]];
+  segs.forEach(([l1,l2,x,w,fill,fc])=>{
+    s.appendChild(el("rect",{x,y:44,width:w,height:60,rx:5,fill,stroke:"#8A97A3","stroke-width":1.4}));
+    s.appendChild(txt(x+w/2,l2?70:80,l1,{"text-anchor":"middle","font-size":13,fill:fc}));
+    if(l2) s.appendChild(txt(x+w/2,92,l2,{"text-anchor":"middle","font-size":12,fill:fc}));});
+  [[214,"middle"],[334,"middle"],[452,"end"]].forEach(([x,anc])=>{
+    s.appendChild(el("path",{d:`M${x} 16 v18 M${x} 38 l-7 -10 h14z`,stroke:C.red,fill:C.red,"stroke-width":2.4}));
+    s.appendChild(txt(anc==="end"?x+8:x,11,"努力感",{"text-anchor":anc,"font-size":12,fill:C.red}));});
+  s.appendChild(txt(10,126,"目つぶり10秒の間にゲインを切替（非告知）",{"font-size":12,fill:C.grey}));
+  s.appendChild(txt(10,144,"ω n=3、ζ=1、呼吸抵抗負荷は共通。変えるのは K のみ",{"font-size":12,fill:C.grey}));
+})();
+
+document.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>{
+  document.documentElement.style.setProperty("--s",b.dataset.z);
+  const st=document.querySelector(".stage");
+  st.style.width=`calc(841mm * ${b.dataset.z})`; st.style.height=`calc(1189mm * ${b.dataset.z})`;
+  document.querySelectorAll("[data-z]").forEach(o=>o.classList.remove("on")); b.classList.add("on");});
+document.querySelector('[data-z="0.30"]').click();
+S("tDummy").onclick=e=>{document.body.classList.toggle("nodummy");e.target.classList.toggle("on");};
+S("tOutline").onclick=e=>{document.body.classList.toggle("outline");e.target.classList.toggle("on");};
+S("btnPrint").onclick=()=>window.print();
+</script>
+</body>
+</html>
