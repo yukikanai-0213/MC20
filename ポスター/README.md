@@ -10,7 +10,7 @@
 | [poster.html](poster.html) | **成果物。文言はここが唯一の正。**A0縦の実寸。ブラウザで開き、印刷でそのままA0のPDFになる |
 | [画像生成プロンプト.md](画像生成プロンプト.md) | 版面ラフを画像生成AIで出すためのプロンプト集（初期検討用） |
 | `素材/` | 写真・ロゴなど貼り込み素材の置き場 |
-| `出力/` | 生成したPDF。gitでは追跡しない |
+| `出力/` | 生成したPDF。**`poster_v1.pdf`, `v2`… と積み重ねる（上書きしない）。**gitでは追跡しない |
 
 ## 作業のしかた
 
@@ -40,10 +40,10 @@ poster.html は解析結果のPNGを**相対パスで直接参照**している�
 ブラウザで poster.html を開き、ツールバーの「A0でPDF出力」を押す。
 用紙サイズ 841×1189mm。背景色はCSSで強制しているので設定は不要。
 
-コマンドで出す場合（Chrome ヘッドレス）:
+コマンドで出す場合（Chrome ヘッドレス）。**出力先の番号は毎回1つ増やす**:
 
 ```bash
-cd "C:/Users/yukan/Documents/GitHub/MC20/ポスター" && "/c/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --disable-gpu --no-sandbox --no-pdf-header-footer --allow-file-access-from-files --virtual-time-budget=8000 --print-to-pdf="出力/poster.pdf" --user-data-dir="$TEMP/mc20chrome" "file:///C:/Users/yukan/Documents/GitHub/MC20/ポスター/poster.html"
+cd "C:/Users/yukan/Documents/GitHub/MC20/ポスター" && "/c/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --disable-gpu --no-sandbox --no-pdf-header-footer --allow-file-access-from-files --virtual-time-budget=8000 --print-to-pdf="出力/poster_v2.pdf" --user-data-dir="$TEMP/mc20chrome" "file:///C:/Users/yukan/Documents/GitHub/MC20/ポスター/poster.html"
 ```
 
 ## 未確定（発表前に埋める）
