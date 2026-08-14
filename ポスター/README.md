@@ -12,7 +12,7 @@
 | [poster.html](poster.html) | **成果物。文言はここが唯一の正。**A0縦の実寸。ブラウザで開き、印刷でそのままA0のPDFになる |
 | [画像生成プロンプト.md](画像生成プロンプト.md) | 版面ラフを画像生成AIで出すためのプロンプト集（初期検討用） |
 | `素材/` | 写真・ロゴなど貼り込み素材の置き場 |
-| `出力/` | 生成したPDF。**`poster_v1.pdf`, `v2`… と積み重ねる（上書きしない）。**gitでは追跡しない |
+| `出力/` | 生成したPDF。**`poster_v1.pdf`, `v2`… と積み重ねる（上書きしない）。**gitに載せるのは**最新1本だけ**（→ 下記） |
 
 ## 作業のしかた
 
@@ -47,6 +47,30 @@ poster.html は解析結果のPNGを**相対パスで直接参照**している�
 ```bash
 cd "C:/Users/yukan/Documents/GitHub/MC20/ポスター" && "/c/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --disable-gpu --no-sandbox --no-pdf-header-footer --allow-file-access-from-files --virtual-time-budget=8000 --print-to-pdf="出力/poster_v2.pdf" --user-data-dir="$TEMP/mc20chrome" "file:///C:/Users/yukan/Documents/GitHub/MC20/ポスター/poster.html"
 ```
+
+## PDFをgitに載せる（最新1本だけ）
+
+`出力/` のPDFは1本1.3〜1.5MBある。全部載せると履歴が際限なく膨らむので、
+**リポジトリに置くのは「今の最新版」1本だけ**にする。追跡対象は `.gitignore` の `!` 行が持つ。
+
+```
+/ポスター/出力/*
+!/ポスター/出力/poster_neo_v5.pdf
+```
+
+新しい版に切り替えるときは2手。**`.gitignore` を書き換えるだけでは旧版は外れない**
+（追跡済みファイルに .gitignore は効かない）。
+
+```bash
+git rm --cached ポスター/出力/poster_neo_v5.pdf
+```
+
+そのうえで `.gitignore` の `!` 行を新しい版に書き換えて `git add` する。
+ローカルの旧版PDFは消えないので、前の版との見比べは今までどおりできる。
+
+> **注意**: 一度コミットしたPDFは、あとで追跡から外しても**履歴には残り続ける**。
+> 軽くなるのは作業ツリーであってリポジトリの総量ではない。
+> だから**節目の版だけコミットする**（毎回出すPDFを全部載せない）のが実際の効き目になる。
 
 ## 未確定（発表前に埋める）
 
