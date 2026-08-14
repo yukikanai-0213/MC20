@@ -47,6 +47,9 @@ OUT = HERE / "results" / "questionnaire"
 FIG = OUT / "figures"
 CONDITIONS = ["Normal", "Low", "High"]
 EXPECTED_COLUMNS = ["被験者", "条件", "呼吸努力感", "運動主体感"]
+# 尺度の理論範囲。呼吸努力感はBorg CR10、運動主体感は7件法。
+EFFORT_RANGE = (0, 10)
+AGENCY_RANGE = (1, 7)
 
 
 def average_ranks(values):
@@ -169,6 +172,12 @@ def load_questionnaires(path):
                 )
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"{path.name} {line_number}行目の数値が不正です") from exc
+            for key, (low, high) in (("effort", EFFORT_RANGE), ("agency", AGENCY_RANGE)):
+                value = rows[-1][key]
+                if not low <= value <= high or value != int(value):
+                    raise ValueError(
+                        f"{path.name} {line_number}行目の{key}={value:g}が尺度範囲{low}–{high}の整数ではありません"
+                    )
     if not rows:
         raise ValueError("アンケートデータが空です")
     subjects = sorted({row["subject"] for row in rows})
@@ -208,11 +217,31 @@ def load_objective_changes(path, subjects):
 
 
 def svg_questionnaire_metrics(path, subjects, effort, agency):
-    """波形解析と同じ共通レンダラーで個人軌跡を描く。"""
-    common_max = max(value for matrix in (effort, agency) for row in matrix for value in row)
+    """波形解析と同じ共通レンダラーで個人軌跡を描く。
+
+    尺度が異なるため縦軸は共有しない。呼吸努力感はBorg CR10（0–10）、
+    運動主体感は7件法（1–7）の理論範囲を固定し、整数目盛のみを打つ。
+    """
+    integer_label = lambda value: f"{value:.0f}"
     panels = [
-        {"title": "呼吸努力感", "ylabel": "評定値（点）", "values": effort, "ymin": 0, "ymax": common_max},
-        {"title": "運動主体感", "ylabel": "評定値（点）", "values": agency, "ymin": 0, "ymax": common_max},
+        {
+            "title": "呼吸努力感（Borg CR10）",
+            "ylabel": "評定値（0–10）",
+            "values": effort,
+            "ymin": EFFORT_RANGE[0],
+            "ymax": EFFORT_RANGE[1],
+            "yticks": list(range(EFFORT_RANGE[0], EFFORT_RANGE[1] + 1, 2)),
+            "ytick_label": integer_label,
+        },
+        {
+            "title": "運動主体感（7件法）",
+            "ylabel": "評定値（1–7）",
+            "values": agency,
+            "ymin": AGENCY_RANGE[0],
+            "ymax": AGENCY_RANGE[1],
+            "yticks": list(range(AGENCY_RANGE[0], AGENCY_RANGE[1] + 1)),
+            "ytick_label": integer_label,
+        },
     ]
     render_individual_trajectories(path, subjects, CONDITIONS, panels, "主観評価の個人内変化")
 
@@ -345,8 +374,8 @@ def main():
 - 対象: {len(subjects)}名（{', '.join(subjects)}）
 - 条件: Normal、Low、High
 - 回答数: {len(rows)}件。欠損・重複なし
-- 指標: 呼吸努力感、運動主体感
-- 尺度の理論範囲は入力CSVに記録されていないため、順序尺度の数値として扱った。
+- 指標: 呼吸努力感（Borg CR10、{EFFORT_RANGE[0]}–{EFFORT_RANGE[1]}）、運動主体感（7件法、{AGENCY_RANGE[0]}–{AGENCY_RANGE[1]}）
+- 全回答が各尺度の理論範囲内の整数であることを読み込み時に確認した。尺度が異なるため図の縦軸は指標ごとに理論範囲へ固定し、整数目盛のみを打った。統計は順序尺度として扱う。
 
 ## 記述統計
 

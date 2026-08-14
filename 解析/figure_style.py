@@ -197,10 +197,12 @@ def render_individual_trajectories(path, subjects, conditions, panels, figure_ti
         parts.append(f'<line x1="{plot_left}" y1="{plot_top}" x2="{plot_left}" y2="{plot_bottom}" stroke="{INK}" stroke-width="1.2"/>')
         parts.append(f'<line x1="{plot_left}" y1="{plot_bottom}" x2="{plot_right}" y2="{plot_bottom}" stroke="{INK}" stroke-width="1.2"/>')
 
-        for value in linear_ticks(ymin, ymax, 5):
+        ticks = panel.get("yticks") or linear_ticks(ymin, ymax, 5)
+        tick_label = panel.get("ytick_label") or (lambda value: format_tick(value, normalized))
+        for value in ticks:
             y = yp(value)
             parts.append(f'<line x1="{plot_left-5}" y1="{y:.1f}" x2="{plot_left}" y2="{y:.1f}" stroke="{INK}"/>')
-            parts.append(f'<text x="{plot_left-9}" y="{y+4:.1f}" text-anchor="end" font-size="{TICK_SIZE}" fill="{INK}">{format_tick(value, normalized)}</text>')
+            parts.append(f'<text x="{plot_left-9}" y="{y+4:.1f}" text-anchor="end" font-size="{TICK_SIZE}" fill="{INK}">{tick_label(value)}</text>')
         for condition in conditions:
             x = xp(condition)
             parts.append(f'<line x1="{x:.1f}" y1="{plot_bottom}" x2="{x:.1f}" y2="{plot_bottom+5}" stroke="{INK}"/>')
