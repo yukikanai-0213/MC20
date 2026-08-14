@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>MC20 ポスター (A0縦) rev.4</title>
+<title>MC20 ポスター (A0縦) rev.5</title>
 <style>
 :root{
   --ou:#323E9D; --ou-dp:#252E76;      /* 大阪大学 */
@@ -43,8 +43,9 @@ body.nodummy .chk{display:none;}
 /* 2col */
 .body{margin-top:6mm;display:grid;grid-template-columns:395mm 395mm;column-gap:21mm;}
 .col{display:grid;row-gap:6mm;}
-.col.left {grid-template-rows:175mm 118mm 430mm;}
-.col.right{grid-template-rows:258mm 243mm 222mm;}
+/* rev.5: 2段ゾーンを735→665mm。減らした分は⑦へ（→ 設計図 §3） */
+.col.left {grid-template-rows:175mm 120mm 358mm;}
+.col.right{grid-template-rows:230mm 225mm 198mm;}
 
 /* card */
 .card{background:var(--cardbg);border:.5mm solid var(--line);border-radius:3mm;display:flex;flex-direction:column;overflow:hidden;}
@@ -94,19 +95,25 @@ img.fig{display:block;width:100%;height:100%;object-fit:contain;}
 .stab tr.hi td{background:#EDF7ED;}
 .stab tr.hi td.v{color:var(--oecu);font-size:24pt;}
 
-/* results */
-.results{margin-top:6mm;height:150mm;border:.8mm solid var(--ou);border-radius:3mm;overflow:hidden;display:flex;flex-direction:column;background:#fff;}
+/* results（rev.5: 150→220mm。図7・図8を左右に並べ、数値は下に敷く） */
+.results{margin-top:6mm;height:220mm;border:.8mm solid var(--ou);border-radius:3mm;overflow:hidden;display:flex;flex-direction:column;background:#fff;}
 .results > h2{background:var(--ou);color:#fff;font-size:30pt;font-weight:700;padding:2.6mm 5mm;display:flex;align-items:center;gap:3.5mm;}
 .results > h2 .num{color:var(--ou);}
-.results .cols{flex:1;min-height:0;display:grid;grid-template-columns:300mm 490mm;padding:3mm 4mm;}
-.results .c{padding:0 4mm;display:flex;flex-direction:column;gap:2mm;min-height:0;}
-.results .c:first-child{padding-left:0;}
-.results .c:last-child{padding-right:0;border-left:.4mm solid var(--line);}
-.rnum{font-size:22pt;line-height:1.36;color:#22303B;}
+/* 図は残り高さに合わせて縮む（figbox flex:1 ＋ object-fit:contain）。
+   数値側が伸びても図が潰れるだけで、はみ出して切れることはない */
+.results .figs{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;column-gap:8mm;padding:3mm 5mm 0;}
+.results .c{display:flex;flex-direction:column;gap:1.6mm;min-height:0;}
+.results .c:last-child{border-left:.4mm solid var(--line);padding-left:8mm;}
+.rfoot{flex:0 0 auto;display:flex;flex-direction:column;gap:1.6mm;padding:2.6mm 5mm 3mm;}
+.rtab{width:100%;border-collapse:collapse;table-layout:fixed;}
+.rtab th{font-size:20pt;font-weight:700;color:#39434D;text-align:left;padding:0 3mm 1.2mm 0;border-bottom:.5mm solid var(--line);}
+.rtab td{font-size:24pt;font-weight:700;color:var(--ou-dp);padding:1.6mm 3mm 0 0;line-height:1.15;}
+.rtab .pc{font-size:20pt;font-weight:600;color:var(--grey);}
+.rtab th.hi{color:var(--oecu);border-bottom:.9mm solid var(--oecu);}
+.rtab td.hi{color:var(--oecu);}
+.rnum{font-size:24pt;line-height:1.3;color:#22303B;}
 .rnum b{color:var(--ou-dp);}
-.rhero{display:flex;align-items:baseline;gap:4mm;background:#EDF7ED;border:.7mm solid var(--oecu);border-radius:2mm;padding:2.4mm 4mm;}
-.rhero .big{font-size:44pt;font-weight:700;color:var(--oecu);line-height:1;}
-.rhero .lb{font-size:22pt;font-weight:700;color:#1F5B22;line-height:1.24;}
+.rnote{font-size:19pt;line-height:1.28;color:var(--grey);}
 
 /* summary */
 .summary{margin-top:6mm;height:80mm;border:.8mm solid var(--ou);border-radius:3mm;overflow:hidden;display:flex;flex-direction:column;}
@@ -141,7 +148,7 @@ html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 <body>
 
 <div class="toolbar">
-  <strong>MC20 ポスター rev.4</strong>
+  <strong>MC20 ポスター rev.5</strong>
   <span class="sep"></span>ズーム:
   <button data-z="0.12">12%<span style="opacity:.6"> 3m相当</span></button>
   <button data-z="0.30" class="on">30%</button>
@@ -298,18 +305,32 @@ html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   <!-- RESULTS -->
   <div class="results">
     <h2><span class="num">7</span>結果：視点の動きを小さく（Low）→ 大きく（High）したときの変化</h2>
-    <div class="cols">
+    <div class="figs">
       <div class="c">
         <div class="figbox"><img class="fig" src="../解析/results/waveform/figures/group_bidirectional_normalized_metrics.png" alt="呼吸圧の個人内変化"></div>
-        <div class="cap">図7　呼吸圧の個人内変化（Normal基準・全5名）　<span class="en">Fig. 7 Within-participant changes in respiratory pressure.</span></div>
+        <div class="cap">図7　呼吸圧の個人内変化（全5名）　<span class="en">Fig. 7 Within-participant changes in respiratory pressure.</span></div>
       </div>
       <div class="c">
-        <div class="rhero"><span class="big">5<span style="font-size:26pt">/5</span></span><span class="lb">Low→High で<b>呼気ピークが全員低下</b>（−18.7%）<br>呼気側を測れるようになって初めて見えた結果</span></div>
-        <div class="rnum">同じく低下：吸気ピーク <b>4/5名</b>（−25.2%）／吸気PTP <b>4/5名</b>（−24.0%）／呼気面積 <b>4/5名</b>（−18.6%）</div>
-        <div class="rnum"><b>呼吸努力感</b>も 4/5名 で低下。中央値 Normal 4 → Low 6 → High 4 点（Friedman <b>p = 0.0370</b>）</div>
-        <div class="rnum"><b>運動主体感</b>は Low で低下し High で回復する方向（4/5名）。ただし p = 0.2531 で有意ではない</div>
-        <div class="rnum" style="font-size:20pt;color:var(--grey);">呼吸周期は High で延長したが1呼吸当たりの指標も低下しており「回数が減っただけ」ではない。個人差あり（sub04 は主観と客観が逆方向）。</div>
+        <div class="figbox"><img class="fig" src="../解析/results/questionnaire/figures/questionnaire_metrics.png" alt="主観評価の個人内変化"></div>
+        <div class="cap">図8　主観評価の個人内変化（全5名）　<span class="en">Fig. 8 Within-participant changes in subjective ratings.</span></div>
       </div>
+    </div>
+    <div class="rfoot">
+      <table class="rtab">
+        <tr>
+          <th class="hi">呼気ピーク深さ</th><th>吸気ピーク</th><th>吸気PTP</th><th>呼気面積</th>
+        </tr>
+        <tr>
+          <td class="hi">5/5名 <span class="pc">−18.7%</span></td>
+          <td>4/5名 <span class="pc">−25.2%</span></td>
+          <td>4/5名 <span class="pc">−24.0%</span></td>
+          <td>4/5名 <span class="pc">−18.6%</span></td>
+        </tr>
+      </table>
+      <div class="rnum">Low→High で低下した人数。<b>呼気ピークの5/5名が唯一の全員一致</b>で、呼気側を測れるようになって初めて見えた</div>
+      <div class="rnum"><b>呼吸努力感</b>も 4/5名 で低下（Borg CR10 中央値 4 → 6 → 4、Friedman <b>p = 0.0370</b>）</div>
+      <div class="rnum"><b>運動主体感</b>は Low で低下し High で回復する方向（4/5名、p = 0.2531 で有意ではない）</div>
+      <div class="rnote">呼吸周期は High で延長したが1呼吸当たりの指標も低下しており「回数が減っただけ」ではない。個人差あり（sub04 は主観と客観が逆方向）。</div>
     </div>
   </div>
 
