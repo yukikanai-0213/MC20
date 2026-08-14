@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>MC20 ポスター (A0縦) v2 構成見直し案</title>
+<style>
+:root{
+  --ou:#323E9D; --ou-dp:#252E76;      /* 大阪大学 */
+  --oecu:#17852D;                      /* 大阪電気通信大学 */
+  --orange:#FF9901;
+  --red:#C00000; --ok:var(--oecu); --grey:#5C6670; --line:#C3CBD3;
+  --cardbg:#FFFFFF; --pagebg:#F1F2F1;
+  --cN:#4D4D4D; --cL:#0072B2; --cH:#D55E00;
+  --insp:#D55E00; --expi:#0072B2;
+  --s:0.30;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:"Yu Gothic","YuGothic","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;font-weight:600;background:#4A5560;}
+
+.toolbar{position:fixed;top:0;left:0;right:0;z-index:100;background:#242C34;color:#fff;
+  padding:8px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.4);}
+.toolbar strong{margin-right:6px;letter-spacing:.04em;}
+.toolbar button{font:inherit;background:#3C4753;color:#fff;border:1px solid #56626F;border-radius:4px;padding:4px 10px;cursor:pointer;}
+.toolbar button:hover{background:#4E5B69;}
+.toolbar button.on{background:#2E7D32;border-color:#2E7D32;}
+.toolbar .sep{width:1px;height:20px;background:#56626F;margin:0 4px;}
+.toolbar .note{opacity:.7;margin-left:auto;font-size:12px;}
+
+.stage{margin:56px auto 40px;}
+.page{width:841mm;height:1189mm;background:var(--pagebg);transform:scale(var(--s));transform-origin:top left;
+  padding:15mm;display:flex;flex-direction:column;box-shadow:0 0 40px rgba(0,0,0,.5);overflow:hidden;}
+
+/* header */
+.header{height:131mm;background:var(--ou);color:#fff;padding:6mm 12mm;display:flex;flex-direction:column;justify-content:center;border-radius:3mm;}
+.header h1{font-size:70pt;line-height:1.14;text-align:center;font-weight:700;}
+.entitle{font-size:26pt;margin-top:2.5mm;text-align:center;line-height:1.2;font-weight:600;opacity:.95;padding-top:2mm;border-top:.4mm solid rgba(255,255,255,.45);}
+.authors{font-size:23pt;margin-top:3mm;text-align:center;font-weight:700;line-height:1.28;}
+.enauth{font-size:17pt;margin-top:1.2mm;text-align:center;font-weight:600;line-height:1.28;opacity:.95;}
+.affil{font-size:15pt;margin-top:2mm;text-align:center;opacity:.92;line-height:1.35;font-weight:500;}
+.chk{background:#FFD400;color:#5A3B00;font-size:12pt;font-weight:700;padding:.4mm 2mm;border-radius:1mm;margin-left:2mm;}
+body.nodummy .chk{display:none;}
+
+/* 2col */
+.body{margin-top:6mm;display:grid;grid-template-columns:395mm 395mm;column-gap:21mm;}
+.col{display:grid;row-gap:6mm;}
+/* v2: 左段＝どう作ったか（①②③④）／右段＝何が見えたか（⑤⑥⑦⑧）。
+   先頭の14mmは段の役割ラベル。骨格帯を廃止した76mmはここへ返した（→ 設計図_v2.md §3.2） */
+/* 所属が1行になり浮いた7mm（ヘッダー138→131mm）は③と⑥へ */
+.col.left {grid-template-rows:14mm 160mm 120mm 355mm 225mm;}
+.col.right{grid-template-rows:14mm 190mm 183mm 255mm 232mm;}
+
+/* 段の役割ラベル（v2 新設） */
+.colhead{display:flex;align-items:center;font-size:23pt;font-weight:700;letter-spacing:.06em;
+  padding-left:4mm;border-left:3mm solid var(--ou);color:var(--ou-dp);}
+.colhead.r{border-left-color:var(--oecu);color:#17501F;}
+
+/* card */
+.card{background:var(--cardbg);border:.5mm solid var(--line);border-radius:3mm;display:flex;flex-direction:column;overflow:hidden;}
+.card > h2{background:var(--oecu);color:#fff;font-size:30pt;font-weight:700;padding:2.6mm 5mm;display:flex;align-items:center;gap:3.5mm;line-height:1.15;}
+.num{display:inline-flex;align-items:center;justify-content:center;width:11mm;height:11mm;border-radius:50%;background:#fff;color:var(--oecu);font-size:23pt;font-weight:700;flex:none;}
+.card .in{padding:4mm 5mm;flex:1;min-height:0;display:flex;flex-direction:column;gap:2.5mm;}
+
+ul{list-style:none;}
+li{font-size:24pt;line-height:1.4;padding-left:6.5mm;position:relative;}
+li::before{content:"";position:absolute;left:0;top:4.2mm;width:3.2mm;height:3.2mm;background:var(--ou);border-radius:50%;}
+li.q::before{background:var(--red);}
+.b{font-weight:700;} .rd{color:var(--red);font-weight:700;} .gr{color:var(--ok);font-weight:700;}
+.cap{font-size:20pt;color:var(--grey);line-height:1.25;}
+.cap .en{color:#3C4753;font-weight:700;font-style:italic;}
+.goal{border:.9mm solid var(--red);border-radius:2mm;background:#FEF4F4;padding:3mm 4mm;font-size:24pt;line-height:1.32;font-weight:700;color:#7A1010;}
+
+/* 3-panel */
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4mm;}
+.pan{display:flex;flex-direction:column;gap:2.4mm;min-height:0;}
+.pan .ph{background:var(--ou);color:#fff;font-size:23pt;font-weight:700;text-align:center;padding:2.2mm 1mm;border-radius:2mm;}
+.pan .bad{background:#FDECEC;border:.6mm solid var(--red);color:var(--red);font-size:22pt;font-weight:700;text-align:center;padding:2.6mm 1mm;border-radius:2mm;line-height:1.22;}
+.pan .arw{text-align:center;color:var(--ok);font-size:24pt;line-height:1.1;}
+.pan .good{background:#EDF7ED;border:.6mm solid var(--ok);color:var(--ok);font-size:22pt;font-weight:700;text-align:center;padding:2.6mm 1mm;border-radius:2mm;line-height:1.22;}
+.pan .fig{flex:1;min-height:0;}
+.pan .how{font-size:19pt;color:#3C4753;line-height:1.3;}
+.spec{font-size:20pt;color:#3C4753;line-height:1.3;}
+
+.photo{background:repeating-linear-gradient(45deg,#EDF1F5 0 5mm,#E4EAF0 5mm 10mm);border:.5mm dashed #A9B6C2;border-radius:2mm;
+  display:flex;align-items:center;justify-content:center;text-align:center;color:#7C8A97;font-size:21pt;font-weight:700;line-height:1.25;padding:2mm;height:100%;}
+
+svg{display:block;width:100%;height:auto;}
+img.fig{display:block;width:100%;height:100%;object-fit:contain;}
+.figbox{flex:1;min-height:0;position:relative;}
+.svgbox{width:100%;flex:0 0 auto;}
+
+/* 設計の要点 */
+.pt{display:flex;gap:3mm;}
+.pt .n{flex:none;width:10mm;height:10mm;border-radius:2mm;background:var(--ou);color:#fff;font-size:20pt;font-weight:700;display:flex;align-items:center;justify-content:center;}
+.pt .t{font-size:22pt;line-height:1.32;}
+.pt .t b{color:var(--ou-dp);}
+
+/* 数値表（左揃え） */
+.stab{width:100%;border-collapse:collapse;border:.7mm solid var(--ou);background:#F3F5FB;}
+.stab td{font-size:21pt;padding:1.9mm 3.5mm;border-bottom:.3mm solid #C9D2E6;line-height:1.2;}
+.stab tr:last-child td{border-bottom:none;}
+.stab td.k{color:#3C4753;white-space:nowrap;}
+.stab td.v{font-weight:700;color:var(--ou-dp);}
+.stab tr.hi td{background:#EDF7ED;}
+.stab tr.hi td.v{color:var(--oecu);font-size:24pt;}
+
+/* 結果重視案: ⑥のタイムライン図を置き換える1行。条件色は解析図（Okabe-Ito）と揃える */
+.proto{font-size:24pt;line-height:1.34;color:#22303B;}
+.proto b{color:var(--ou-dp);}
+.proto .cN{color:var(--cN);font-weight:700;}
+.proto .cL{color:var(--cL);font-weight:700;}
+.proto .cH{color:var(--cH);font-weight:700;}
+
+/* results（結果重視案: 220→280mm。増やした60mmは全部 図7・図8 の拡大に使う
+   ＝新しい図を足すのではなく、今ある図を読める大きさにする → 設計図_結果重視.md §5.2） */
+.results{margin-top:6mm;height:280mm;border:.8mm solid var(--ou);border-radius:3mm;overflow:hidden;display:flex;flex-direction:column;background:#fff;}
+.results > h2{background:var(--ou);color:#fff;font-size:30pt;font-weight:700;padding:2.6mm 5mm;display:flex;align-items:center;gap:3.5mm;}
+.results > h2 .num{color:var(--ou);}
+/* 図は残り高さに合わせて縮む（figbox flex:1 ＋ object-fit:contain）。
+   数値側が伸びても図が潰れるだけで、はみ出して切れることはない */
+.results .figs{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;column-gap:8mm;padding:3mm 5mm 0;}
+.results .c{display:flex;flex-direction:column;gap:1.6mm;min-height:0;}
+.results .c:last-child{border-left:.4mm solid var(--line);padding-left:8mm;}
+.rfoot{flex:0 0 auto;display:flex;flex-direction:column;gap:1.6mm;padding:2.6mm 5mm 3mm;}
+.rtab{width:100%;border-collapse:collapse;table-layout:fixed;}
+.rtab th{font-size:20pt;font-weight:700;color:#39434D;text-align:left;padding:0 3mm 1.2mm 0;border-bottom:.5mm solid var(--line);}
+.rtab td{font-size:24pt;font-weight:700;color:var(--ou-dp);padding:1.6mm 3mm 0 0;line-height:1.15;}
+.rtab .pc{font-size:20pt;font-weight:600;color:var(--grey);}
+.rtab th.hi{color:var(--oecu);border-bottom:.9mm solid var(--oecu);}
+.rtab td.hi{color:var(--oecu);}
+.rnum{font-size:24pt;line-height:1.3;color:#22303B;}
+.rnum b{color:var(--ou-dp);}
+.rnote{font-size:19pt;line-height:1.28;color:var(--grey);}
+
+/* summary */
+.summary{margin-top:6mm;height:80mm;border:.8mm solid var(--ou);border-radius:3mm;overflow:hidden;display:flex;flex-direction:column;}
+.summary > h2{background:var(--oecu);color:#fff;font-size:26pt;font-weight:700;padding:2mm 5mm;display:flex;align-items:center;gap:3.5mm;}
+.summary .cols{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;}
+.summary .cols.two{grid-template-columns:1fr 1fr;min-height:0;background:#fff;}
+.summary .c{padding:3mm 5mm;border-left:.4mm solid var(--line);}
+.summary .c:first-child{border-left:none;}
+.summary .c h3{font-size:23pt;font-weight:700;margin-bottom:1.8mm;padding-bottom:1mm;border-bottom:.7mm solid currentColor;}
+.summary .c.s1 h3{color:var(--ok);} .summary .c.s2 h3{color:var(--red);} .summary .c.s3 h3{color:var(--ou);}
+.summary li{font-size:20pt;line-height:1.3;padding-left:5.4mm;margin-bottom:1.6mm;}
+.summary li::before{top:3mm;width:2.4mm;height:2.4mm;}
+
+/* footer */
+.footer{margin-top:6mm;flex:1;display:flex;align-items:center;gap:6mm;border-top:.5mm solid var(--line);padding-top:2.5mm;}
+.footer .txt{flex:1;font-size:15pt;line-height:1.35;color:#3C4753;}
+.logos{display:flex;gap:3mm;align-items:center;}
+.logo{width:36mm;height:13mm;border:.5mm dashed #A9B6C2;border-radius:1.5mm;display:flex;align-items:center;justify-content:center;font-size:12pt;color:#7C8A97;font-weight:700;}
+.qr{width:20mm;height:20mm;border:.5mm dashed #A9B6C2;border-radius:1.5mm;display:flex;align-items:center;justify-content:center;font-size:11pt;color:#7C8A97;font-weight:700;}
+
+body.outline .card,body.outline .summary,body.outline .results,body.outline .header{outline:1.2mm solid rgba(255,0,0,.55);outline-offset:-.6mm;}
+
+/* print */
+html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+@page{size:841mm 1189mm;margin:0;}
+@media print{
+  *,*::before,*::after{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;}
+  body{background:#fff;} .toolbar{display:none;} .stage{margin:0;width:auto !important;height:auto !important;}
+  .page{transform:none;box-shadow:none;}
+}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <strong>MC20 ポスター v2（左右分担：作った／見えた）</strong>
+  <span class="sep"></span>ズーム:
+  <button data-z="0.12">12%<span style="opacity:.6"> 3m相当</span></button>
+  <button data-z="0.30" class="on">30%</button>
+  <button data-z="0.50">50%</button>
+  <button data-z="1">100%<span style="opacity:.6"> 実寸</span></button>
+  <span class="sep"></span>
+  <button id="tDummy" class="on">要確認マーク</button>
+  <button id="tOutline">ブロック枠</button>
+  <span class="sep"></span>
+  <button id="btnPrint">A0でPDF出力</button>
+  <span class="note">解析図は ../解析/results/ を参照。用紙 841×1189mm</span>
+</div>
+
+<div class="stage"><div class="page">
+
+  <!-- HEADER -->
+  <div class="header">
+    <h1>仮想空間での呼吸駆動視点上下動体験のための<br>口腔内圧取得デバイスの開発</h1>
+    <div class="entitle">Development of an Intraoral Pressure Measurement Device for<br>Respiration-Driven Vertical Viewpoint Motion in Virtual Reality</div>
+    <div class="authors">金井勇輝<sup>1</sup>, 松居和寛<sup>1,2</sup>, 岡田耕太郎<sup>1</sup>, 明石諒佑<sup>1</sup>, 藤井琉羽<sup>1</sup>, 厚海慶太<sup>1,3</sup>, 森佳樹<sup>1</sup>, 平井宏明<sup>1</sup>, 西川敦<sup>1</sup>, 伊藤健一<sup>4</sup></div>
+    <div class="enauth">Yuki Kanai<sup>1</sup>, Kazuhiro Matsui<sup>1,2</sup>, Kotaro Okada<sup>1</sup>, Ryosuke Akashi<sup>1</sup>, Ruu Fujii<sup>1</sup>, Keita Atsumi<sup>1,3</sup>, Yoshiki Mori<sup>1</sup>, Hiroaki Hirai<sup>1</sup>, Atsushi Nishikawa<sup>1</sup>, Kenichi Ito<sup>4</sup></div>
+    <div class="affil">1 大阪大学 (The University of Osaka)　2 大阪電気通信大学 (Osaka Electro-Communication University)　3 広島市立大学 (Hiroshima City University)　4 奈良学園大学 (NaraGakuen University)</div>
+  </div>
+
+  <div class="body">
+    <!-- ============ LEFT ============ -->
+    <div class="col left">
+      <div class="colhead l">どう作ったか</div>
+
+      <!-- 1 背景と提案手法 -->
+      <div class="card">
+        <h2><span class="num">1</span>背景と提案手法</h2>
+        <div class="in">
+          <ul>
+            <li>COPD患者では呼吸運動に伴う<span class="b">努力感</span>が活動の自己制限・リハビリ継続困難を招く</li>
+            <li><span class="b">Pseudo-haptics</span>：視覚フィードバックと身体感覚のずれを利用して疑似的な抵抗感・軽さを提示する手法。これを<span class="b">呼吸運動に応用する</span></li>
+            <li>呼吸に応じてVR視点を上下させ、<span class="b">ゲインを変えることで同じ呼吸を「重い／軽い」と感じさせる</span></li>
+          </ul>
+          <div class="svgbox"><svg id="figSystem" viewBox="0 0 700 140" preserveAspectRatio="xMidYMid meet"></svg></div>
+          <div class="cap">図1　システム全体図　<span class="en">Fig. 1 System overview.</span>　本発表の担当範囲は口腔内圧の取得部（赤枠）。</div>
+        </div>
+      </div>
+
+      <!-- 2 先行研究 -->
+      <div class="card">
+        <h2><span class="num">2</span>先行研究と目的</h2>
+        <div class="in" style="flex-direction:row;gap:4mm;">
+          <div style="flex:1.5;display:flex;flex-direction:column;gap:2.2mm;min-width:0;">
+            <ul>
+              <li><span class="b">我々の先行研究[1]（健常者10名）</span>：ゲインを小さくすると呼吸努力感が<span class="b">有意に増大</span>し運動主体感が低下 → <span class="gr">手法の有効性は確認済み</span></li>
+              <li>しかし<span class="rd">先行デバイスは片方向センサ</span>で呼気圧が取れなかった</li>
+            </ul>
+            <div class="goal">本研究の目的：センサを双方向化しデバイス全体を再設計し、VRシステム上での動作を実証する</div>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;gap:1.4mm;min-width:0;">
+            <div class="svgbox"><svg id="figPrior" viewBox="0 0 260 150" preserveAspectRatio="xMidYMid meet"></svg></div>
+            <div class="cap">図2　先行研究[1]（n=10）<br><span class="en">Fig. 2 Previous study [1] (n = 10).</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 3課題→3対策 -->
+      <div class="card">
+        <h2><span class="num">3</span>3つの課題と対策</h2>
+        <div class="in">
+          <div class="three" style="flex:0 0 250mm;">
+            <div class="pan">
+              <div class="ph">① マウスピース</div>
+              <div class="bad">リーク量が<br>安定しない</div>
+              <div class="arw">▼</div>
+              <div class="good">一定リークの<br>T字構造</div>
+              <div class="fig"><div class="photo">写真<br>T字マウスピース</div></div>
+              <div class="how">Rc1/4 ねじポートにニップルを装着。<span class="b">貫通内径＝オリフィス径</span>が呼気抵抗を決める</div>
+            </div>
+            <div class="pan">
+              <div class="ph">② 空気圧回路</div>
+              <div class="bad">水滴・埃が<br>センサへ入る</div>
+              <div class="arw">▼</div>
+              <div class="good">ウォータートラップ<br>＋防塵フィルタ</div>
+              <div class="fig"><div class="photo">写真<br>トラップ＋フィルタ</div></div>
+              <div class="how">トラップはT字より<span class="b">低い位置</span>。フィルタは<span class="b">各センサポート直前</span>に置く</div>
+            </div>
+            <div class="pan">
+              <div class="ph">③ センサデバイス</div>
+              <div class="bad">吐く息の圧力が<br>測れない</div>
+              <div class="arw">▼</div>
+              <div class="good">吸気・呼気の<br>双方向計測</div>
+              <div class="fig"><div class="photo">写真<br>センサボックス</div></div>
+              <div class="how"><span class="b">双方向差圧センサ ±2.5 kPa</span>へ変更。2ポート間の差圧として取得</div>
+            </div>
+          </div>
+          <!-- 図3 デバイス全体像。②を120mm・④を225mm（下限）まで詰めて③に28mm回し、復活させた -->
+          <div class="figbox"><div class="photo">写真　デバイス全体（横長）<br><span style="font-size:19pt;font-weight:600;">①②③の3箇所に引き出し線を入れる</span></div></div>
+          <div class="cap">図3　開発したデバイスの全体構成　<span class="en">Fig. 3 Overview of the developed device.</span></div>
+          <div class="spec">双方向差圧センサ ±2.5 kPa／記録 約98 Hz／PETG製T字マウスピース 全長57 mm・使い捨てストロー</div>
+        </div>
+      </div>
+
+      <!-- 4 なぜこの構造にしたのか（v2: 右段から左段へ移動。デバイスの話を左段に集約） -->
+      <div class="card">
+        <h2><span class="num">4</span>設計の要点</h2>
+        <div class="in">
+          <div class="svgbox"><svg id="figCross" viewBox="0 0 700 210" preserveAspectRatio="xMidYMid meet"></svg></div>
+          <div class="cap">図4　T字マウスピースの断面と行き止まり感圧ライン　<span class="en">Fig. 4 Cross-section and the dead-end sensing line.</span></div>
+          <div class="pt"><div class="n">1</div><div class="t"><b>行き止まり感圧ライン</b>：気流の本流はT字を通り、側方分岐からは<b>圧力だけ</b>を取り出す。流れがないので圧力損失が誤差にならず、水分・粒子も運ばれない</div></div>
+          <div class="pt"><div class="n">2</div><div class="t"><b>2ポート対称構成</b>：被験者側と大気開放側を同じ構成にする。気圧・温度変動を<b>コモンモード除去</b></div></div>
+          <div class="pt"><div class="n">3</div><div class="t"><b>交換式リークポート</b>：呼気抵抗はニップルの貫通内径で決まる。差し替えで調整でき<b>T字本体は作り直さない</b></div></div>
+          <div class="pt"><div class="n">4</div><div class="t"><b>衛生設計</b>：肺機能検査で汚染リスクが最も高いのはマウスピース[3]。口が触れるストローのみ使い捨て</div></div>
+        </div>
+      </div>
+
+    </div><!-- /left -->
+
+    <!-- ============ RIGHT ============ -->
+    <div class="col right">
+      <div class="colhead r">何が見えたか</div>
+
+      <!-- 5 双方向計測の実証 -->
+      <div class="card">
+        <h2><span class="num">5</span>計測の妥当性</h2>
+        <div class="in">
+          <div class="figbox"><img class="fig" src="../解析/results/sensor_device/figures/sensor_bidirectional_representative.png" alt="双方向検出波形"></div>
+          <div class="cap">図5　呼吸圧波形の双方向検出　<span class="en">Fig. 5 Bidirectional detection of respiratory pressure.</span>　吸気ピーク▲と呼気ピーク◆がゼロ線の上下に検出されている。</div>
+          <table class="stab">
+            <tr><td class="k">双方向ピーク検出</td><td class="v">15 / 15 フェーズ（全5名×3条件）</td></tr>
+            <tr><td class="k">吸気―呼気 対応率</td><td class="v">107 / 107 ＝ 100%</td></tr>
+            <tr class="hi"><td class="k">センサ飽和</td><td class="v">0 サンプル</td></tr>
+          </table>
+          <div class="cap">既知圧力による校正試験は未実施のため、絶対圧精度・直線性・応答時間は未確認。</div>
+        </div>
+      </div>
+
+      <!-- 6 体験計測 -->
+      <div class="card">
+        <h2><span class="num">6</span>実験方法</h2>
+        <div class="in">
+          <div style="display:flex;gap:4mm;flex:1;min-height:0;">
+            <div style="flex:0 0 195mm;display:flex;flex-direction:column;gap:1.4mm;min-width:0;">
+              <div class="figbox"><div class="photo">写真<br>実験の様子</div></div>
+              <div class="cap">図6　体験計測の様子（研究室メンバーによる再現）　<span class="en">Fig. 6 Experimental setup (reenacted by lab members).</span></div>
+            </div>
+            <ul style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1.6mm;justify-content:center;">
+              <li>健常成人 <span class="b">5名</span>（被験者内・1人1回）／ゲイン切替は非告知</li>
+              <li>ω<sub>n</sub>=3、ζ=1、呼吸抵抗負荷は共通。<span class="b">変えるのはゲイン K のみ</span></li>
+              <li class="q"><span class="rd">提示順は固定（統制試行なし）。n=5 の探索的計測。</span></li>
+            </ul>
+          </div>
+          <!-- 結果重視案: タイムライン図を廃し1行に（→ 設計図_結果重視.md §4.1）。
+               図は「30秒×3条件を順に提示」以上の情報を持っていなかった -->
+          <div class="proto"><b>手順</b>：装着・練習 →
+            <span class="cN">基準 30s（Normal K=500）</span> →
+            <span class="cL">負荷 30s（Low K=200）</span> →
+            <span class="cH">解放 30s（High K=800）</span>。
+            各フェーズ末に<span class="rd">努力感を聴取</span>、目つぶり10秒の間にゲインを切替（非告知）。終了後に運動主体感・酔い</div>
+        </div>
+      </div>
+
+      <!-- 7 何が見えたのか（v2: 全幅バンドから右段の1ブロックへ） -->
+      <div class="card">
+        <h2><span class="num">7</span>結果：呼吸圧</h2>
+        <div class="in">
+          <div class="figbox"><img class="fig" src="../解析/results/waveform/figures/group_bidirectional_normalized_metrics.png" alt="呼吸圧の個人内変化"></div>
+          <div class="cap">図7　呼吸圧の個人内変化（全5名）　<span class="en">Fig. 7 Within-participant changes in respiratory pressure.</span></div>
+          <table class="rtab">
+            <tr>
+              <th class="hi">呼気ピーク深さ</th><th>吸気ピーク</th><th>吸気PTP</th><th>呼気面積</th>
+            </tr>
+            <tr>
+              <td class="hi">5/5名 <span class="pc">−18.7%</span></td>
+              <td>4/5名 <span class="pc">−25.2%</span></td>
+              <td>4/5名 <span class="pc">−24.0%</span></td>
+              <td>4/5名 <span class="pc">−18.6%</span></td>
+            </tr>
+          </table>
+          <div class="rnum">Low→High で低下した人数。<b>呼気ピークの5/5名が唯一の全員一致</b></div>
+          <div class="rnote">呼吸周期は High で延長したが1呼吸当たりの指標も低下しており「回数が減っただけ」ではない。</div>
+        </div>
+      </div>
+
+      <!-- 8 主観はどう動いたのか（v2: 新設。現行は⑦に同居していた） -->
+      <div class="card">
+        <h2><span class="num">8</span>結果：主観評価</h2>
+        <div class="in">
+          <div class="figbox"><img class="fig" src="../解析/results/questionnaire/figures/questionnaire_metrics.png" alt="主観評価の個人内変化"></div>
+          <div class="cap">図8　主観評価の個人内変化（全5名）　<span class="en">Fig. 8 Within-participant changes in subjective ratings.</span></div>
+          <div class="rnum"><b>呼吸努力感</b>も 4/5名 で低下（Borg CR10 中央値 4 → 6 → 4、Friedman <b>p = 0.0370</b>）</div>
+          <div class="rnum"><b>運動主体感</b>は Low で低下し High で回復する方向（4/5名、p = 0.2531 で有意ではない）</div>
+          <div class="rnum"><b>感度分析</b>：0.5 Hz ローパス・共通38秒の再解析でも<b>方向の一致は維持</b></div>
+          <div class="rnote">個人差：sub04 は主観と客観が逆方向、sub05 は運動主体感のみ High で低下。<b>全員が同じ動きをしたわけではない。</b></div>
+        </div>
+      </div>
+
+    </div><!-- /right -->
+  </div><!-- /body -->
+
+  <!-- SUMMARY（v2: まとめ列を廃止。骨格帯の「所見」が役割を引き継いだので限界／今後の2列 -->
+  <div class="summary">
+    <h2>限界と今後</h2>
+    <div class="cols two">
+      <div class="c s2"><h3>限界</h3>
+        <ul>
+          <li>n=5 の探索的計測。<b>効果の検証ではない</b></li>
+          <li>提示順が固定で、慣れ・疲労と分離できない</li>
+          <li>既知圧力による校正試験が未実施（絶対圧精度は未確認）</li>
+          <li>測っているのは流量ではなく<b>口腔内圧</b></li>
+        </ul>
+      </div>
+      <div class="c s3"><h3>今後</h3>
+        <ul>
+          <li>順序をカウンターバランスし n を拡大</li>
+          <li>既知圧力によるベンチ校正</li>
+          <li>健常者では High の軽減効果に床効果の可能性</li>
+          <li>COPD患者を対象とした臨床評価へ</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <div class="txt">
+      本研究は「大阪大学基礎工学研究科における人を対象とした研究に関する倫理委員会」の承認（倫理審査番号: R7-14）を得て行った．<br>
+      [1] 金井勇輝ほか. 仮想空間での呼吸駆動視点上下動体験による努力感操作手法の提案. ロボティクス・メカトロニクス講演会2026.　[2] Aymerich C, et al. Front Physiol. 2021.　[3] Rasam SA, et al. Lung India. 2015.
+    </div>
+    <div class="logos">
+      <div class="logo">大阪大学</div><div class="logo">大阪電気通信大学</div>
+      <div class="logo">広島市立大学</div><div class="logo">奈良学園大学</div>
+      <div class="qr">QR</div>
+    </div>
+  </div>
+
+</div></div>
+
+<script>
+const NS="http://www.w3.org/2000/svg";
+const C={ou:"#323E9D",ouDp:"#252E76",oecu:"#17852D",orange:"#FF9901",red:"#C00000",grey:"#5C6670",line:"#C3CBD3",
+         insp:"#D55E00",expi:"#0072B2",cN:"#4D4D4D",cL:"#0072B2",cH:"#D55E00"};
+const el=(n,a={})=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;};
+const txt=(x,y,s,a={})=>{const t=el("text",Object.assign({x,y,"font-size":11,"font-family":"sans-serif","font-weight":"bold",fill:"#222"},a));t.textContent=s;return t;};
+const S=id=>document.getElementById(id);
+function breath(t){const p=t%1;return p<0.4?Math.sin(p/0.4*Math.PI):-0.75*Math.sin((p-0.4)/0.6*Math.PI);}
+function wave(x0,x1,ymid,amp,cycles,seed=1){let d="",r=seed;const N=300,rnd=()=>{r=(r*9301+49297)%233280;return r/233280-0.5;};
+  for(let i=0;i<=N;i++){const u=i/N,x=x0+(x1-x0)*u,v=breath(u*cycles)+rnd()*0.05;d+=(i?"L":"M")+x.toFixed(1)+" "+(ymid-v*amp).toFixed(1);}return d;}
+
+/* ---- 図1 システム全体図 ---- */
+(()=>{const s=S("figSystem");
+  const arrow=(x1,y,x2,col=C.ou)=>{s.appendChild(el("path",{d:`M${x1} ${y}L${x2-9} ${y}`,stroke:col,"stroke-width":4}));
+    s.appendChild(el("path",{d:`M${x2} ${y}l-11 -6v12z`,fill:col}));};
+  s.appendChild(el("rect",{x:14,y:48,width:70,height:36,rx:9,fill:"#2B2B2B"}));
+  s.appendChild(el("rect",{x:25,y:59,width:21,height:13,rx:3,fill:"#fff"}));
+  s.appendChild(el("rect",{x:52,y:59,width:21,height:13,rx:3,fill:"#fff"}));
+  s.appendChild(txt(49,40,"HMD",{"text-anchor":"middle","font-size":13}));
+  arrow(88,66,124);
+  s.appendChild(el("rect",{x:128,y:22,width:148,height:106,rx:8,fill:"#fff",stroke:C.red,"stroke-width":3.5}));
+  s.appendChild(txt(202,15,"口腔内圧取得デバイス",{"text-anchor":"middle","font-size":12.5,fill:C.red}));
+  s.appendChild(el("line",{x1:142,y1:86,x2:262,y2:86,stroke:"#999","stroke-dasharray":"5 5"}));
+  s.appendChild(el("path",{d:wave(142,262,86,24,2.4),fill:"none",stroke:C.insp,"stroke-width":2.4}));
+  s.appendChild(txt(202,44,"センサ",{"text-anchor":"middle","font-size":12.5}));
+  s.appendChild(txt(202,124,"吸気＋ / 呼気−",{"text-anchor":"middle","font-size":11.5}));
+  arrow(280,75,314);
+  s.appendChild(el("rect",{x:318,y:54,width:78,height:42,rx:6,fill:"#fff",stroke:C.ou,"stroke-width":2}));
+  s.appendChild(txt(357,70,"ゲイン",{"text-anchor":"middle","font-size":12.5}));
+  s.appendChild(txt(357,87,"操作",{"text-anchor":"middle","font-size":12.5}));
+  arrow(400,75,434);
+  const defs=el("defs"),g=el("linearGradient",{id:"sky",x1:0,y1:0,x2:0,y2:1});
+  [["0%","#9FD8F2"],["55%","#CFE9C6"],["100%","#7FB06A"]].forEach(([o,c])=>g.appendChild(el("stop",{offset:o,"stop-color":c})));
+  defs.appendChild(g);s.appendChild(defs);
+  s.appendChild(el("rect",{x:438,y:14,width:248,height:118,rx:8,fill:"url(#sky)",stroke:C.ou,"stroke-width":2}));
+  s.appendChild(txt(562,8,"VR視点",{"text-anchor":"middle","font-size":12.5,fill:C.ou}));
+  s.appendChild(el("path",{d:"M460 30 l0 86 M460 30 l-9 12 h18z M460 116 l-9 -12 h18z",stroke:C.orange,fill:C.orange,"stroke-width":6}));
+  s.appendChild(el("rect",{x:480,y:38,width:92,height:40,rx:5,fill:"#fff",stroke:C.orange,"stroke-width":2}));
+  s.appendChild(txt(526,54,"高ゲイン",{"text-anchor":"middle","font-size":12,fill:C.orange}));
+  s.appendChild(txt(526,71,"→ 楽",{"text-anchor":"middle","font-size":12.5,fill:C.orange}));
+  s.appendChild(el("rect",{x:582,y:38,width:92,height:40,rx:5,fill:"#fff",stroke:C.oecu,"stroke-width":2}));
+  s.appendChild(txt(628,54,"低ゲイン",{"text-anchor":"middle","font-size":12,fill:C.oecu}));
+  s.appendChild(txt(628,71,"→ きつい",{"text-anchor":"middle","font-size":12.5,fill:C.oecu}));
+})();
+
+/* ---- 図2 先行研究 Borg（n=10） ---- */
+(()=>{const s=S("figPrior");
+  const x0=48,y0=26,w=182,h=104,labs=["Low","Normal","High"],vals=[6.2,4.1,3.4],er=[.5,.4,.45],cols=[C.cL,C.cN,C.cH];
+  s.appendChild(txt(139,14,"呼吸努力感  n=10",{"text-anchor":"middle","font-size":11}));
+  for(let v=0;v<=8;v+=2){const y=y0+h-(v/8)*h;
+    s.appendChild(el("line",{x1:x0,y1:y,x2:x0+w,y2:y,stroke:C.line}));
+    s.appendChild(txt(x0-5,y+4,v,{"text-anchor":"end","font-size":10,fill:C.grey}));}
+  s.appendChild(el("line",{x1:x0,y1:y0,x2:x0,y2:y0+h,stroke:"#444","stroke-width":1.5}));
+  vals.forEach((v,i)=>{const bw=34,bx=x0+22+i*58,by=y0+h-(v/8)*h;
+    s.appendChild(el("rect",{x:bx,y:by,width:bw,height:y0+h-by,fill:cols[i],opacity:.85}));
+    s.appendChild(el("path",{d:`M${bx+bw/2} ${by-er[i]/8*h}L${bx+bw/2} ${by+er[i]/8*h}M${bx+bw/2-7} ${by-er[i]/8*h}h14M${bx+bw/2-7} ${by+er[i]/8*h}h14`,stroke:"#333","stroke-width":1.3}));
+    s.appendChild(txt(bx+bw/2,y0+h+15,labs[i],{"text-anchor":"middle","font-size":11}));});
+  s.appendChild(el("path",{d:`M${x0+39} 40 L${x0+97} 40`,stroke:"#333","stroke-width":1.3}));
+  s.appendChild(txt(x0+68,36,"*",{"text-anchor":"middle","font-size":15}));
+})();
+
+/* ---- 図4 T字断面＋行き止まり感圧ライン（rev.4 全面描き直し） ---- */
+(()=>{const s=S("figCross");
+  /* --- 上段：口 → ストロー → T字ボディ → リークポート → 大気 --- */
+  s.appendChild(txt(279,14,"再利用 T字ボディ（PETG）　主気道 φ9.5",{"text-anchor":"middle","font-size":11.5}));
+  s.appendChild(txt(79,14,"使い捨てストロー",{"text-anchor":"middle","font-size":11.5,fill:C.red}));
+  s.appendChild(txt(478,14,"リークポート＝呼気抵抗",{"text-anchor":"middle","font-size":11.5,fill:C.oecu}));
+
+  s.appendChild(el("rect",{x:128,y:24,width:302,height:56,rx:4,fill:"#EDF1F5",stroke:"#333","stroke-width":2}));
+  s.appendChild(el("rect",{x:30,y:36,width:98,height:32,rx:4,fill:"#fff",stroke:C.red,"stroke-width":2.5}));
+  s.appendChild(txt(14,58,"口",{"text-anchor":"middle","font-size":13}));
+  /* 主気流（橙） */
+  [0,1].forEach(i=>{const y=41+i*20;
+    s.appendChild(el("path",{d:`M146 ${y} h258`,stroke:C.insp,"stroke-width":3.2}));
+    s.appendChild(el("path",{d:`M414 ${y} l-13 -6 v12z`,fill:C.insp}));});
+  s.appendChild(txt(279,94,"気流の本流",{"text-anchor":"middle","font-size":11.5,fill:C.insp}));
+  /* リークポート */
+  s.appendChild(el("rect",{x:430,y:30,width:96,height:44,rx:3,fill:"#DCE3EA",stroke:"#333","stroke-width":2}));
+  s.appendChild(txt(478,47,"Rc1/4",{"text-anchor":"middle","font-size":11.5}));
+  s.appendChild(txt(478,63,"SUSニップル",{"text-anchor":"middle","font-size":11}));
+  s.appendChild(el("path",{d:"M526 52 h58",stroke:C.insp,"stroke-width":3.2}));
+  s.appendChild(el("path",{d:"M592 52 l-13 -6 v12z",fill:C.insp}));
+  s.appendChild(txt(602,56,"大気",{"font-size":12}));
+  s.appendChild(txt(478,94,"貫通内径＝オリフィス径",{"text-anchor":"middle","font-size":11,fill:C.oecu}));
+
+  /* --- 感圧穴と行き止まり感圧ライン（青） --- */
+  s.appendChild(el("rect",{x:212,y:80,width:26,height:22,fill:"#EDF1F5",stroke:"#333","stroke-width":2}));
+  s.appendChild(txt(200,96,"感圧穴 φ3.5",{"text-anchor":"end","font-size":11,fill:C.expi}));
+  s.appendChild(el("path",{d:"M225 102 v20",stroke:C.expi,"stroke-width":4.5}));
+  s.appendChild(el("circle",{cx:225,cy:112,r:10,fill:"#fff",stroke:C.expi,"stroke-width":2.5}));
+  s.appendChild(el("path",{d:"M218.5 105.5 l13 13",stroke:C.expi,"stroke-width":2.5}));
+  s.appendChild(txt(242,109,"空気は流れない（圧力のみ伝わる）",{"font-size":11.5,fill:C.expi}));
+  s.appendChild(txt(242,124,"→ 圧力損失が誤差にならない／水分・粒子が入らない",{"font-size":11,fill:C.expi}));
+
+  /* --- 下段：トラップ → エアフィルタ → センサ（枠は文字幅に合わせる） --- */
+  const box=(x,w,lab,col)=>{
+    s.appendChild(el("rect",{x,y:140,width:w,height:36,rx:4,fill:"#fff",stroke:col,"stroke-width":2}));
+    s.appendChild(txt(x+w/2,163,lab,{"text-anchor":"middle","font-size":11.5}));};
+  const pipe=(x1,x2)=>{s.appendChild(el("path",{d:`M${x1} 158 h${x2-x1-8}`,stroke:C.expi,"stroke-width":4}));
+    s.appendChild(el("path",{d:`M${x2} 158 l-11 -5 v10z`,fill:C.expi}));};
+  s.appendChild(el("path",{d:"M225 122 v18",stroke:C.expi,"stroke-width":4.5}));
+  box(160,136,"ウォータートラップ",C.ou);
+  pipe(296,336);
+  box(336,104,"エアフィルタ",C.ou);
+  pipe(440,480);
+  s.appendChild(el("rect",{x:480,y:140,width:110,height:36,rx:4,fill:"#F3F5FB",stroke:C.red,"stroke-width":2.5}));
+  s.appendChild(txt(535,163,"差圧センサ",{"text-anchor":"middle","font-size":11.5,fill:C.red}));
+  s.appendChild(el("path",{d:"M128 128 L128 176",stroke:C.grey,"stroke-width":1,"stroke-dasharray":"4 4"}));
+  s.appendChild(txt(16,198,"ウォータートラップはT字ボディより低い位置に置き、重力で凝縮水を落とす（センサへ届かせない）",{"font-size":11,fill:C.grey}));
+})();
+
+/* 図7 プロトコルのタイムラインは廃止（→ 設計図_結果重視.md §4.1）。
+   ⑥の .proto 1行に置き換えたため、描画コードごと削除した */
+
+/* ---- toolbar ---- */
+document.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>{
+  document.documentElement.style.setProperty("--s",b.dataset.z);
+  const st=document.querySelector(".stage");
+  st.style.width=`calc(841mm * ${b.dataset.z})`; st.style.height=`calc(1189mm * ${b.dataset.z})`;
+  document.querySelectorAll("[data-z]").forEach(o=>o.classList.remove("on")); b.classList.add("on");});
+document.querySelector('[data-z="0.30"]').click();
+S("tDummy").onclick=e=>{document.body.classList.toggle("nodummy");e.target.classList.toggle("on");};
+S("tOutline").onclick=e=>{document.body.classList.toggle("outline");e.target.classList.toggle("on");};
+S("btnPrint").onclick=()=>window.print();
+</script>
+</body>
+</html>
