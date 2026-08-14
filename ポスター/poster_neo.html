@@ -5,7 +5,9 @@
 <title>MC20 ポスター neo (A0縦) 非対称2段・罫線基調</title>
 <style>
 :root{
-  --ou:#323E9D; --ou-dp:#1E265E; --oecu:#17852D; --orange:#E07B00;
+  /* --oecu = 大阪電気通信大学カラー DIC F191 / PANTONE 347C / CMYK 90-0-100-10 / RGB 0-142-74
+     帯・罫・記号・46pt級にはこれを、それ以外の緑文字には --oecu-dp（白地7.2:1）を使う */
+  --ou:#323E9D; --ou-dp:#1E265E; --oecu:#008E4A; --oecu-dp:#00653A; --orange:#E07B00;
   --red:#B4231F; --grey:#5C6670; --hair:#D2D8DE;
   --cN:#4D4D4D; --cL:#0072B2; --cH:#D55E00; --insp:#D55E00; --expi:#0072B2;
   --s:0.30;
@@ -27,6 +29,7 @@ body{font-family:"Yu Gothic","YuGothic","Hiragino Kaku Gothic ProN","Meiryo",san
 
 /* ---- ヘッダー：フルブリード・角丸なし ---- */
 .header{margin:0 -15mm;width:841mm;height:125mm;background:var(--ou);color:#fff;
+  border-bottom:5mm solid var(--oecu);
   padding:7mm 20mm;display:flex;flex-direction:column;justify-content:center;}
 .header h1{font-size:66pt;line-height:1.13;text-align:center;font-weight:700;letter-spacing:.01em;}
 .header .en{font-size:23pt;margin-top:3mm;text-align:center;line-height:1.18;opacity:.9;font-weight:500;}
@@ -62,7 +65,7 @@ li{font-size:26pt;line-height:1.38;padding-left:6.5mm;position:relative;}
 .col.r li{font-size:24pt;}
 li::before{content:"";position:absolute;left:0;top:4.2mm;width:2.6mm;height:2.6mm;background:var(--ou);}
 li.q::before{background:var(--red);}
-.b{font-weight:700;} .rd{color:var(--red);font-weight:700;} .gr{color:var(--oecu);font-weight:700;}
+.b{font-weight:700;} .rd{color:var(--red);font-weight:700;} .gr{color:var(--oecu-dp);font-weight:700;}
 .cap{font-size:21pt;color:var(--grey);line-height:1.24;}
 .cap .en{color:#3C4753;font-weight:700;font-style:italic;}
 .goal{border-left:2.4mm solid var(--red);padding:1mm 0 1mm 5mm;font-size:26pt;line-height:1.3;font-weight:700;color:#7A1010;}
@@ -73,7 +76,7 @@ li.q::before{background:var(--red);}
 .pan .tag{font-size:24pt;font-weight:700;color:var(--ou-dp);border-bottom:.8mm solid var(--ou);padding-bottom:1.4mm;}
 .pan .bad{font-size:23pt;font-weight:700;color:var(--red);line-height:1.22;border-left:2mm solid var(--red);padding-left:3.5mm;}
 .pan .arw{font-size:22pt;color:var(--oecu);line-height:1;padding-left:1mm;}
-.pan .good{font-size:23pt;font-weight:700;color:var(--oecu);line-height:1.22;border-left:2mm solid var(--oecu);padding-left:3.5mm;}
+.pan .good{font-size:23pt;font-weight:700;color:var(--oecu-dp);line-height:1.22;border-left:2mm solid var(--oecu);padding-left:3.5mm;}
 .pan .how{font-size:19pt;color:#39434D;line-height:1.28;}
 .pan .fig{flex:1;min-height:0;}
 
@@ -99,12 +102,12 @@ svg{display:block;width:100%;height:auto;}
 .stab td.k{color:#39434D;white-space:nowrap;}
 .stab td.v{font-weight:700;color:var(--ou-dp);text-align:right;}
 .stab tr.hi td{border-bottom:.8mm solid var(--oecu);}
-.stab tr.hi td.k{color:var(--oecu);} .stab tr.hi td.v{color:var(--oecu);font-size:30pt;}
+.stab tr.hi td.k{color:var(--oecu-dp);} .stab tr.hi td.v{color:var(--oecu-dp);font-size:30pt;}
 
 /* ---- 結果 ---- */
 .rhero{display:flex;align-items:baseline;gap:4mm;border-left:3mm solid var(--oecu);padding-left:5mm;}
 .rhero .big{font-size:46pt;font-weight:700;color:var(--oecu);line-height:1;}
-.rhero .lb{font-size:22pt;font-weight:700;color:#17501F;line-height:1.22;}
+.rhero .lb{font-size:22pt;font-weight:700;color:var(--oecu-dp);line-height:1.22;}
 .rnum{font-size:22pt;line-height:1.32;color:#22303B;} .rnum b{color:var(--ou-dp);}
 
 /* ---- フッター ---- */
@@ -303,7 +306,7 @@ html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 
 <script>
 const NS="http://www.w3.org/2000/svg";
-const C={ou:"#323E9D",oecu:"#17852D",orange:"#E07B00",red:"#B4231F",grey:"#5C6670",hair:"#D2D8DE",
+const C={ou:"#323E9D",oecu:"#008E4A",oecuDp:"#00653A",orange:"#E07B00",red:"#B4231F",grey:"#5C6670",hair:"#D2D8DE",
          insp:"#D55E00",expi:"#0072B2"};
 const el=(n,a={})=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;};
 const txt=(x,y,s,a={})=>{const t=el("text",Object.assign({x,y,"font-size":11,"font-family":"sans-serif","font-weight":"bold",fill:"#222"},a));t.textContent=s;return t;};
@@ -343,15 +346,15 @@ function wave(x0,x1,ymid,amp,cy,seed=1){let d="",r=seed;const N=280,rnd=()=>{r=(
   s.appendChild(txt(598,80,"高ゲイン",{"text-anchor":"middle","font-size":14,fill:C.orange}));
   s.appendChild(txt(598,99,"→ 楽",{"text-anchor":"middle","font-size":14,fill:C.orange}));
   s.appendChild(el("rect",{x:522,y:112,width:152,height:44,fill:"#fff",opacity:.92}));
-  s.appendChild(txt(598,130,"低ゲイン",{"text-anchor":"middle","font-size":14,fill:C.oecu}));
-  s.appendChild(txt(598,149,"→ きつい",{"text-anchor":"middle","font-size":14,fill:C.oecu}));
+  s.appendChild(txt(598,130,"低ゲイン",{"text-anchor":"middle","font-size":14,fill:C.oecuDp}));
+  s.appendChild(txt(598,149,"→ きつい",{"text-anchor":"middle","font-size":14,fill:C.oecuDp}));
 })();
 
 /* 図2 T字断面（枠を細線に、塗りを減らす） */
 (()=>{const s=S("figCross");
   s.appendChild(txt(279,14,"再利用 T字ボディ（PETG）　主気道 φ9.5",{"text-anchor":"middle","font-size":11.5}));
   s.appendChild(txt(79,14,"使い捨てストロー",{"text-anchor":"middle","font-size":11.5,fill:C.red}));
-  s.appendChild(txt(478,14,"リークポート＝呼気抵抗",{"text-anchor":"middle","font-size":11.5,fill:C.oecu}));
+  s.appendChild(txt(478,14,"リークポート＝呼気抵抗",{"text-anchor":"middle","font-size":11.5,fill:C.oecuDp}));
   s.appendChild(el("rect",{x:128,y:24,width:302,height:56,fill:"#F4F6F8",stroke:"#5A646E","stroke-width":1.6}));
   s.appendChild(el("rect",{x:30,y:36,width:98,height:32,fill:"#fff",stroke:C.red,"stroke-width":2.2}));
   s.appendChild(txt(14,58,"口",{"text-anchor":"middle","font-size":13}));
@@ -365,7 +368,7 @@ function wave(x0,x1,ymid,amp,cy,seed=1){let d="",r=seed;const N=280,rnd=()=>{r=(
   s.appendChild(el("path",{d:"M526 52 h58",stroke:C.insp,"stroke-width":3.2}));
   s.appendChild(el("path",{d:"M592 52 l-13 -6 v12z",fill:C.insp}));
   s.appendChild(txt(602,56,"大気",{"font-size":12}));
-  s.appendChild(txt(478,94,"貫通内径＝オリフィス径",{"text-anchor":"middle","font-size":11,fill:C.oecu}));
+  s.appendChild(txt(478,94,"貫通内径＝オリフィス径",{"text-anchor":"middle","font-size":11,fill:C.oecuDp}));
   s.appendChild(el("rect",{x:212,y:80,width:26,height:22,fill:"#F4F6F8",stroke:"#5A646E","stroke-width":1.6}));
   s.appendChild(txt(200,96,"感圧穴 φ3.5",{"text-anchor":"end","font-size":11,fill:C.expi}));
   s.appendChild(el("path",{d:"M225 102 v20",stroke:C.expi,"stroke-width":4.5}));
