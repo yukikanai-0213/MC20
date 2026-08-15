@@ -59,14 +59,14 @@ cd "C:/Users/yukan/Documents/GitHub/MC20/ポスター" && "/c/Program Files/Goog
 
 ```
 /ポスター/出力/*
-!/ポスター/出力/poster_neo_v5.pdf
+!/ポスター/出力/MC20_poster_kanai.pdf
 ```
 
 新しい版に切り替えるときは2手。**`.gitignore` を書き換えるだけでは旧版は外れない**
 （追跡済みファイルに .gitignore は効かない）。
 
 ```bash
-git rm --cached ポスター/出力/poster_neo_v5.pdf
+git rm --cached ポスター/出力/MC20_poster_kanai.pdf
 ```
 
 そのうえで `.gitignore` の `!` 行を新しい版に書き換えて `git add` する。
