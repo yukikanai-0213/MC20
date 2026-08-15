@@ -277,6 +277,7 @@ def analyze_segment(rows, start_s, requested_s, baseline_v, cutoff_hz):
     periods = [t[b] - t[a] for a, b in zip(peaks, peaks[1:])]
     breath_ptp = []
     expiratory_areas = []
+    breath_total_areas = []  # 1呼吸あたりの吸気＋呼気の面積（先行研究の「PTP＝吸気面積」を双方向へ拡張）
     paired_expiratory_depths = []
     breath_rows = []
     for sequence, peak_pos in enumerate(range(1, len(peaks) - 1), start=1):
@@ -292,6 +293,7 @@ def analyze_segment(rows, start_s, requested_s, baseline_v, cutoff_hz):
         expiratory_depth = -filtered[trough_idx] if trough_idx is not None else math.nan
         breath_ptp.append(area)
         expiratory_areas.append(expiratory_area)
+        breath_total_areas.append(area + expiratory_area)
         if math.isfinite(expiratory_depth):
             paired_expiratory_depths.append(expiratory_depth)
         breath_rows.append({
@@ -309,6 +311,7 @@ def analyze_segment(rows, start_s, requested_s, baseline_v, cutoff_hz):
             "expiratory_depth_v": expiratory_depth,
             "expiratory_prominence_v": trough_prominence_by_index.get(trough_idx, math.nan),
             "expiratory_area_vs": expiratory_area,
+            "total_area_vs": area + expiratory_area,
             "paired_bidirectional": trough_idx is not None,
         })
     total_ptp = integrate_positive(t, filtered)
@@ -372,6 +375,8 @@ def analyze_segment(rows, start_s, requested_s, baseline_v, cutoff_hz):
         "expiratory_area_per_s_v": total_expiratory_area / duration if duration > 0 else math.nan,
         "median_ptp_per_breath_vs": med(breath_ptp),
         "mean_ptp_per_breath_vs": mean(breath_ptp),
+        "median_total_area_vs": med(breath_total_areas),
+        "mean_total_area_vs": mean(breath_total_areas),
         "median_inspiratory_peak_kpa_nominal": med(peak_values) / SENSOR_SENSITIVITY_V_PER_KPA,
         "median_expiratory_depth_kpa_nominal": med(trough_depths) / SENSOR_SENSITIVITY_V_PER_KPA,
         "median_inspiratory_ptp_kpas_nominal": med(breath_ptp) / SENSOR_SENSITIVITY_V_PER_KPA,
@@ -775,10 +780,9 @@ def svg_bidirectional_normalized_plot(path, objective_rows):
     """吸気と呼気の変化方向を同一尺度で比較する補助図。"""
     by_key = {(r["subject_id"], r["condition"]): r for r in objective_rows}
     definitions = [
-        ("median_peak_v_ratio_normal", "吸気ピーク"),
-        ("median_expiratory_depth_v_ratio_normal", "呼気ピーク深さ"),
-        ("median_ptp_per_breath_vs_ratio_normal", "吸気PTP／呼吸"),
-        ("median_expiratory_area_vs_ratio_normal", "呼気面積／呼吸"),
+        ("mean_peak_v_ratio_normal", "吸気ピーク平均"),
+        ("mean_expiratory_depth_v_ratio_normal", "呼気ピーク深さ平均"),
+        ("mean_total_area_vs_ratio_normal", "面積平均／呼吸"),
     ]
     panels = [
         {
@@ -1116,7 +1120,7 @@ def build_report(baseline_v, phase_meta, objective, rest_meta, group_summary, st
         "",
         "## 感度分析",
         "",
-        "0.5 Hzローパス、および全条件を共通38秒に揃えた再解析を、吸気ピーク・吸気PTP・呼気ピーク深さ・呼気面積・呼吸周期のすべてに適用した。各条件の方向一致数とFriedman検定結果は `../statistics/sensitivity_statistics.csv`、再計算値は `../statistics/sensitivity_metrics.csv` に保存した。",
+        "0.5 Hzローパス、および全条件を共通38秒に揃えた再解析を、主図の3指標（吸気ピーク平均・呼気ピーク深さ平均・面積平均）と従来の中央値系指標のすべてに適用した。各条件の方向一致数とFriedman検定結果は `../statistics/sensitivity_statistics.csv`、再計算値は `../statistics/sensitivity_metrics.csv` に保存した。",
         "",
         "## 解析前提として残る注意点",
         "",
@@ -1247,6 +1251,7 @@ def main():
                         "median_peak_v", "median_expiratory_depth_v", "median_period_s",
                         "total_ptp_vs", "ptp_per_s_v", "median_ptp_per_breath_vs",
                         "total_expiratory_area_vs", "expiratory_area_per_s_v", "median_expiratory_area_vs",
+                        "mean_peak_v", "mean_expiratory_depth_v", "mean_total_area_vs",
                     ]},
                 })
         svg_line_plot(QC_FIG / f"main_qc_{subject}.svg", subject, phase_plot_data[subject])
@@ -1302,6 +1307,10 @@ def main():
     # Normalおよび安静時による被験者内正規化。
     obj_by_key = {(r["subject_id"], r["condition"]): r for r in objective}
     norm_metrics = [
+        "mean_peak_v",
+        "mean_expiratory_depth_v",
+        "mean_total_area_vs",
+        "median_total_area_vs",
         "median_peak_v",
         "median_ptp_per_breath_vs",
         "ptp_per_s_v",
@@ -1378,6 +1387,9 @@ def main():
     sensitivity_by_key = {(r["variant"], r["subject_id"], r["condition"]): r for r in sensitivity}
     for variant in sorted({r["variant"] for r in sensitivity}):
         for metric in [
+            "mean_peak_v",
+            "mean_expiratory_depth_v",
+            "mean_total_area_vs",
             "median_peak_v",
             "median_ptp_per_breath_vs",
             "median_expiratory_depth_v",
@@ -1395,7 +1407,7 @@ def main():
             })
 
     phase_fields = ["subject_id","source_file","condition","order","start_s","end_s","available_s","gain_median","gain_min","gain_max","analysis_start_s","analysis_end_s","analysis_duration_s","target_window_s","full_40s_available"]
-    metric_fields = ["subject_id","condition","source_file","gain_median","gain_min","gain_max","start_s","end_s","duration_s","n_samples","fs_hz","cutoff_hz","baseline_v","polarity","noise_sigma_v","prominence_threshold_v","height_threshold_v","expiratory_prominence_threshold_v","expiratory_height_threshold_v","n_peaks","n_expiratory_troughs","n_periods","n_complete_breaths","median_peak_v","mean_peak_v","median_expiratory_depth_v","mean_expiratory_depth_v","median_period_s","mean_period_s","total_ptp_vs","ptp_per_s_v","median_ptp_per_breath_vs","mean_ptp_per_breath_vs","total_expiratory_area_vs","expiratory_area_per_s_v","median_expiratory_area_vs","mean_expiratory_area_vs","raw_min_v","raw_max_v","saturation_count","max_gap_s","gap_count_gt_3x","accepted_main"] + [f"{m}_ratio_normal" for m in norm_metrics] + [f"{m}_ratio_rest" for m in norm_metrics]
+    metric_fields = ["subject_id","condition","source_file","gain_median","gain_min","gain_max","start_s","end_s","duration_s","n_samples","fs_hz","cutoff_hz","baseline_v","polarity","noise_sigma_v","prominence_threshold_v","height_threshold_v","expiratory_prominence_threshold_v","expiratory_height_threshold_v","n_peaks","n_expiratory_troughs","n_periods","n_complete_breaths","median_peak_v","mean_peak_v","median_expiratory_depth_v","mean_expiratory_depth_v","median_period_s","mean_period_s","total_ptp_vs","ptp_per_s_v","median_ptp_per_breath_vs","mean_ptp_per_breath_vs","median_total_area_vs","mean_total_area_vs","total_expiratory_area_vs","expiratory_area_per_s_v","median_expiratory_area_vs","mean_expiratory_area_vs","raw_min_v","raw_max_v","saturation_count","max_gap_s","gap_count_gt_3x","accepted_main"] + [f"{m}_ratio_normal" for m in norm_metrics] + [f"{m}_ratio_rest" for m in norm_metrics]
     rest_fields = ["subject_id","source_file","start_s","end_s","duration_s","n_samples","fs_hz","cutoff_hz","baseline_v","polarity","noise_sigma_v","prominence_threshold_v","height_threshold_v","expiratory_prominence_threshold_v","expiratory_height_threshold_v","n_peaks","n_expiratory_troughs","n_periods","n_complete_breaths","median_peak_v","mean_peak_v","median_expiratory_depth_v","mean_expiratory_depth_v","median_period_s","mean_period_s","total_ptp_vs","ptp_per_s_v","median_ptp_per_breath_vs","mean_ptp_per_breath_vs","total_expiratory_area_vs","expiratory_area_per_s_v","median_expiratory_area_vs","mean_expiratory_area_vs","raw_min_v","raw_max_v","saturation_count","max_gap_s","gap_count_gt_3x","accepted_rest_normalization"]
     breath_fields = ["subject_id","condition","breath_index","peak_time_rel_s","peak_time_abs_s","peak_height_v","peak_height_kpa_nominal","prominence_v","expiratory_trough_time_rel_s","expiratory_trough_time_abs_s","expiratory_depth_v","expiratory_depth_kpa_nominal","expiratory_prominence_v","cycle_start_rel_s","cycle_end_rel_s","period_s","ptp_per_breath_vs","ptp_per_breath_kpas_nominal","expiratory_area_vs","expiratory_area_kpas_nominal","paired_bidirectional"]
     sensor_fields = ["subject_id","condition","source_file","start_s","end_s","duration_s","n_samples","fs_hz","baseline_v","noise_sigma_v","n_peaks","n_expiratory_troughs","n_pairable_cycles","n_paired_cycles","bidirectional_pairing_rate","bidirectional_detected","median_peak_v","median_inspiratory_peak_kpa_nominal","median_expiratory_depth_v","median_expiratory_depth_kpa_nominal","median_inspiratory_ptp_kpas_nominal","median_expiratory_area_kpas_nominal","inspiration_peak_snr","expiration_trough_snr","inspiration_peak_cv","expiration_trough_cv","respiratory_period_cv","center_start_v","center_end_v","estimated_center_drift_v","estimated_center_drift_abs_mv","raw_min_v","raw_max_v","raw_span_v","lower_headroom_v","upper_headroom_v","minimum_headroom_v","used_sensor_output_span_pct","saturation_low_count","saturation_high_count","saturation_count","max_gap_s","gap_count_gt_3x"]

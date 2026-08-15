@@ -85,7 +85,7 @@ High−Lowの参加者内差の中央値は、吸気ピーク `-0.0238 V`、1呼
 
 ## 感度分析
 
-0.5 Hzローパス、および全条件を共通38秒に揃えた再解析を、吸気ピーク・吸気PTP・呼気ピーク深さ・呼気面積・呼吸周期のすべてに適用した。各条件の方向一致数とFriedman検定結果は `../statistics/sensitivity_statistics.csv`、再計算値は `../statistics/sensitivity_metrics.csv` に保存した。
+0.5 Hzローパス、および全条件を共通38秒に揃えた再解析を、主図の3指標（吸気ピーク平均・呼気ピーク深さ平均・面積平均）と従来の中央値系指標のすべてに適用した。各条件の方向一致数とFriedman検定結果は `../statistics/sensitivity_statistics.csv`、再計算値は `../statistics/sensitivity_metrics.csv` に保存した。
 
 ## 解析前提として残る注意点
 
